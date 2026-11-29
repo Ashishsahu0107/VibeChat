@@ -378,7 +378,7 @@ const RecentChat = ({ selectedUser, onSelectUser }) => {
   const [filterTab, setFilterTab] = useState("all"); // "all", "unread", "groups"
 
   const { authUser } = useAuthStore();
-  const { onlineUsers } = useSocket();
+  const { onlineUsers, typingUsers } = useSocket();
   const { chats, fetchChats, updateChatState, deleteChat } = useChatStore();
 
   useEffect(() => {
@@ -592,8 +592,11 @@ const RecentChat = ({ selectedUser, onSelectUser }) => {
               : otherUser?.profilePic ||
                 `https://ui-avatars.com/api/?name=${encodeURIComponent(chatName || "U")}`;
             const isOnline = otherUser
-              ? onlineUsers.includes(otherUser._id)
+              ? (onlineUsers || []).some((id) => String(id) === String(otherUser._id))
               : false;
+            const isChatTyping = (typingUsers[chat._id] || []).some(
+              (t) => String(t.userId) !== String(authUser?._id)
+            );
             const userState = chat.userStates?.find(
               (s) =>
                 s.userId?.toString() === authUser._id.toString() ||
@@ -606,12 +609,16 @@ const RecentChat = ({ selectedUser, onSelectUser }) => {
             const isSelected = selectedUser?._id === chat._id;
 
             const lastMessage = chat.latestMessage;
-            const lastMsgText = lastMessage
-              ? lastMessage.sender?._id === authUser._id
+            const lastMsgText = isChatTyping ? (
+              <span className="text-cyan-400 font-medium italic">typing...</span>
+            ) : lastMessage ? (
+              String(lastMessage.sender?._id || lastMessage.sender) === String(authUser._id)
                 ? `You: ${lastMessage.content || (lastMessage.attachments?.length ? "📎 Attachment" : "")}`
                 : lastMessage.content ||
                   (lastMessage.attachments?.length ? "📎 Attachment" : "")
-              : "Start chatting";
+            ) : (
+              "Start chatting"
+            );
 
             return (
               <div

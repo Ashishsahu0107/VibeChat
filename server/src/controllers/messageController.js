@@ -63,10 +63,20 @@ export const sendMessage = async (req, res) => {
       select: "fullName profilePic email",
     });
 
-    // Immediate low-latency Socket broadcast
+    // Immediate low-latency Socket broadcast to chat room & all participant rooms
     try {
       const io = getIo();
-      io.to(chatId.toString()).emit("message-received", finalMessage);
+      const strChatId = chatId.toString();
+      // 1. Emit to chat room
+      io.to(strChatId).emit("message-received", finalMessage);
+
+      // 2. Also emit directly to every participant's personal room
+      if (chat.users && Array.isArray(chat.users)) {
+        chat.users.forEach((participant) => {
+          const uid = String(participant._id || participant);
+          io.to(uid).emit("message-received", finalMessage);
+        });
+      }
     } catch (_) {}
 
     res.status(200).json(finalMessage);
@@ -299,10 +309,22 @@ export const markAsRead = async (req, res) => {
 
     try {
       const io = getIo();
-      io.to(chatId.toString()).emit("messages-read", {
-        chatId,
+      const strChatId = chatId.toString();
+      io.to(strChatId).emit("messages-read", {
+        chatId: strChatId,
         userId: req.user._id,
       });
+
+      // Also notify each participant directly
+      const chat = await Chat.findById(chatId).select("users").lean();
+      if (chat?.users) {
+        chat.users.forEach((u) => {
+          io.to(String(u._id || u)).emit("messages-read", {
+            chatId: strChatId,
+            userId: req.user._id,
+          });
+        });
+      }
     } catch (_) {}
 
     res.status(200).json({ updated: updated.modifiedCount });

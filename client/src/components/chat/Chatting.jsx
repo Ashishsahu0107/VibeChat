@@ -235,7 +235,7 @@ const MenuItem = ({ icon, label, onClick, className = "" }) => (
 
 // ── Read Ticks ─────────────────────────────────────────────────────────────────
 const ReadTicks = ({ msg, authUserId }) => {
-  if (msg.sender?._id !== authUserId) return null;
+  if (String(msg.sender?._id || msg.sender) !== String(authUserId)) return null;
   if (msg.isDeleted) return null;
   if (msg.status === "sending") {
     return (
@@ -255,11 +255,13 @@ const ReadTicks = ({ msg, authUserId }) => {
       </span>
     );
   }
-  if (msg.readBy?.length > 0)
-    return <BsCheckAll size={14} className="text-cyan-400 shrink-0" />;
-  if (msg.deliveredTo?.length > 0)
-    return <BsCheckAll size={14} className="text-white/50 shrink-0" />;
-  return <BsCheck size={14} className="text-white/50 shrink-0" />;
+  if (msg.status === "read" || (msg.readBy && msg.readBy.length > 0)) {
+    return <BsCheckAll size={14} className="text-cyan-400 shrink-0" title="Read" />;
+  }
+  if (msg.status === "delivered" || (msg.deliveredTo && msg.deliveredTo.length > 0)) {
+    return <BsCheckAll size={14} className="text-white/50 shrink-0" title="Delivered" />;
+  }
+  return <BsCheck size={14} className="text-white/50 shrink-0" title="Sent" />;
 };
 
 // ── Attachment Renderer ─────────────────────────────────────────────────────────
@@ -917,8 +919,12 @@ const Chatting = ({ selectedUser, onBack }) => {
     ? selectedUser?.users?.find((u) => String(u._id) !== String(authUser._id))
     : null;
 
-  const isOnline = otherUser ? onlineUsers.includes(otherUser._id) : false;
-  const currentTypers = typingUsers[chatId] || [];
+  const isOnline = otherUser
+    ? (onlineUsers || []).some((id) => String(id) === String(otherUser._id))
+    : false;
+  const currentTypers = (typingUsers[chatId] || []).filter(
+    (t) => String(t.userId) !== String(authUser?._id)
+  );
   const isTyping = currentTypers.length > 0;
 
   // ── Effects ───────────────────────────────────────────────────────────────

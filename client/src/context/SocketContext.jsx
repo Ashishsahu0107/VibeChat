@@ -94,6 +94,7 @@ export const playNotificationSound = (type = "receive") => {
 
 export const SocketProvider = ({ children }) => {
   const [socket, setSocket] = useState(null);
+  const socketRef = useRef(null);
   const { authUser } = useAuthStore();
   const [onlineUsers, setOnlineUsers] = useState([]);
   const [socketConnected, setSocketConnected] = useState(false);
@@ -124,13 +125,14 @@ export const SocketProvider = ({ children }) => {
 
   useEffect(() => {
     if (!authUser) {
-      if (socket) {
-        socket.disconnect();
-        setSocket(null);
-        setSocketConnected(false);
-        setOnlineUsers([]);
-        setTypingUsers({});
+      if (socketRef.current) {
+        socketRef.current.disconnect();
+        socketRef.current = null;
       }
+      setSocket(null);
+      setSocketConnected(false);
+      setOnlineUsers([]);
+      setTypingUsers({});
       return;
     }
 
@@ -146,29 +148,47 @@ export const SocketProvider = ({ children }) => {
       ? `http://${window.location.hostname}:4500`
       : import.meta.env.VITE_API_BASE_URL || "/";
 
+    // Direct WebSocket prioritized with polling fallback for zero latency
     const newSocket = io(socketUrl, {
+      transports: ["websocket", "polling"],
       withCredentials: true,
       auth: {
         token: authUser.token || localStorage.getItem("token") || "",
-        userId: authUser._id,
+        userId: String(authUser._id),
       },
       reconnection: true,
-      reconnectionAttempts: 5,
+      reconnectionAttempts: Infinity,
       reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
+      timeout: 20000,
     });
 
+    socketRef.current = newSocket;
     setSocket(newSocket);
 
+    // Online/offline window recovery
+    const handleOnline = () => {
+      if (newSocket && newSocket.disconnected) {
+        newSocket.connect();
+      }
+    };
+    window.addEventListener("online", handleOnline);
+
     newSocket.on("connect", () => {
-      newSocket.emit("setup", authUser._id);
+      setSocketConnected(true);
+      newSocket.emit("setup", String(authUser._id));
+      newSocket.emit("get-online-users");
     });
 
     newSocket.on("connected", () => {
       setSocketConnected(true);
     });
 
-    newSocket.on("disconnect", () => {
+    newSocket.on("disconnect", (reason) => {
       setSocketConnected(false);
+      if (reason === "io server disconnect") {
+        newSocket.connect();
+      }
     });
 
     newSocket.on("connect_error", () => {
@@ -176,21 +196,28 @@ export const SocketProvider = ({ children }) => {
     });
 
     newSocket.on("reconnect", () => {
-      newSocket.emit("setup", authUser._id);
       setSocketConnected(true);
+      newSocket.emit("setup", String(authUser._id));
+      newSocket.emit("get-online-users");
     });
 
     // ── Online Users ────────────────────────────────────────────────────────
     newSocket.on("getOnlineUsers", (users) => {
-      setOnlineUsers(users);
+      if (Array.isArray(users)) {
+        setOnlineUsers(users.map(String));
+      }
     });
 
     newSocket.on("user-offline", ({ userId }) => {
-      setOnlineUsers((prev) => prev.filter((id) => id !== userId));
+      if (userId) {
+        setOnlineUsers((prev) => prev.filter((id) => String(id) !== String(userId)));
+      }
     });
 
-    // ── Message Received ────────────────────────────────────────────────────
+    // ── Instant Real-time Live Message Received ─────────────────────────────
     newSocket.on("message-received", (newMessage) => {
+      if (!newMessage || !newMessage.chatId) return;
+
       const {
         selectedChat,
         addMessage,
@@ -200,61 +227,69 @@ export const SocketProvider = ({ children }) => {
         incrementUnread,
         chats,
       } = useChatStore.getState();
-      const currentUser = useAuthStore.getState().authUser;
-      const targetChatId = newMessage.chatId?._id || newMessage.chatId;
 
+      const currentUser = useAuthStore.getState().authUser;
+      const currentUserId = String(currentUser?._id || "");
+      const senderId = String(newMessage.sender?._id || newMessage.sender || "");
+      const targetChatId = String(newMessage.chatId?._id || newMessage.chatId || "");
+      const currentSelectedChatId = String(selectedChat?._id || "");
+      const isInCurrentChat = Boolean(currentSelectedChatId && currentSelectedChatId === targetChatId);
+
+      // Always update latest message and re-order recent chats list in real time
       updateLatestMessage(targetChatId, newMessage);
 
-      if (!selectedChat || selectedChat._id !== targetChatId) {
-        // Not in this chat — check if chat exists in store
-        const existingChat = (chats || []).find((c) => c._id === targetChatId);
-        if (existingChat) {
-          incrementUnread(targetChatId);
-        } else {
-          // New conversation not yet in list — fetch to populate
-          fetchChats();
-        }
-
-        const senderName = newMessage.sender?.fullName || "Someone";
-        const msgPreview = newMessage.content?.substring(0, 50) || "Attachment";
-
-        // Sound
-        if (
-          currentUser?.settings?.soundEnabled !== false &&
-          newMessage.sender?._id !== currentUser?._id
-        ) {
-          playNotificationSound("receive");
-        }
-
-        // Browser notification
-        if (currentUser?.settings?.notifications !== false) {
-          showBrowserNotification(
-            `New message from ${senderName}`,
-            msgPreview,
-            newMessage.sender?.profilePic,
-          );
-        }
-
-        // Toast
-        toast(`💬 ${senderName}: ${msgPreview}`, { duration: 3000 });
-      } else {
-        // Currently in this chat: add message and mark as read directly without full chat refetch
+      if (isInCurrentChat) {
+        // Active chat: append immediately & mark as read
         addMessage(newMessage);
-        markAsRead(targetChatId);
 
-        if (
-          newMessage.sender?._id !== currentUser?._id &&
-          currentUser?.settings?.soundEnabled !== false
-        ) {
-          playNotificationSound("receive");
+        if (senderId !== currentUserId) {
+          markAsRead(targetChatId);
+          if (currentUser?.settings?.soundEnabled !== false) {
+            playNotificationSound("receive");
+          }
+          // Notify sender that message is read
+          newSocket.emit("message-read", {
+            messageId: newMessage._id,
+            chatId: targetChatId,
+            userId: currentUserId,
+          });
         }
+      } else {
+        // Inactive chat: increment unread count & notify
+        if (senderId !== currentUserId) {
+          const chatExists = (chats || []).some((c) => String(c._id) === targetChatId);
+          if (chatExists) {
+            incrementUnread(targetChatId);
+          } else {
+            fetchChats();
+          }
 
-        // Send read receipt
-        newSocket.emit("message-read", {
-          messageId: newMessage._id,
-          chatId: selectedChat._id,
-          userId: currentUser?._id,
-        });
+          // Emit delivered receipt back to sender immediately
+          newSocket.emit("message-delivered", {
+            messageId: newMessage._id,
+            chatId: targetChatId,
+            userId: currentUserId,
+          });
+
+          if (currentUser?.settings?.soundEnabled !== false) {
+            playNotificationSound("receive");
+          }
+
+          const senderName = newMessage.sender?.fullName || "Someone";
+          const msgPreview =
+            newMessage.content?.substring(0, 50) ||
+            (newMessage.attachments?.length ? "📎 Attachment" : "New message");
+
+          if (currentUser?.settings?.notifications !== false) {
+            showBrowserNotification(
+              `New message from ${senderName}`,
+              msgPreview,
+              newMessage.sender?.profilePic
+            );
+          }
+
+          toast(`💬 ${senderName}: ${msgPreview}`, { duration: 3000 });
+        }
       }
     });
 
@@ -273,18 +308,21 @@ export const SocketProvider = ({ children }) => {
       useChatStore.getState().handleReaction(data);
     });
 
-    // ── Message Status ──────────────────────────────────────────────────────
+    // ── Message Status (Delivered / Read) ───────────────────────────────────
     newSocket.on("message-status-updated", (data) => {
-      useChatStore
-        .getState()
-        .updateMessageStatus(data.messageId, data.status, data.userId);
+      if (data?.messageId && data?.status) {
+        useChatStore
+          .getState()
+          .updateMessageStatus(data.messageId, data.status, data.userId);
+      }
     });
 
     // ── Bulk Read ───────────────────────────────────────────────────────────
     newSocket.on("messages-read", ({ chatId, userId }) => {
       const { messages } = useChatStore.getState();
       messages.forEach((m) => {
-        if (m.chatId === chatId || m.chatId?._id === chatId) {
+        const mChatId = String(m.chatId?._id || m.chatId || "");
+        if (mChatId === String(chatId)) {
           useChatStore.getState().updateMessageStatus(m._id, "read", userId);
         }
       });
@@ -292,17 +330,21 @@ export const SocketProvider = ({ children }) => {
 
     // ── Typing ──────────────────────────────────────────────────────────────
     newSocket.on("typing", ({ chatId, userId, userName }) => {
+      if (!chatId || !userId) return;
+      const strChatId = String(chatId);
       setTypingUsers((prev) => {
-        const chatTypers = prev[chatId] || [];
-        if (chatTypers.some((t) => t.userId === userId)) return prev;
-        return { ...prev, [chatId]: [...chatTypers, { userId, userName }] };
+        const chatTypers = prev[strChatId] || [];
+        if (chatTypers.some((t) => String(t.userId) === String(userId))) return prev;
+        return { ...prev, [strChatId]: [...chatTypers, { userId: String(userId), userName }] };
       });
     });
 
     newSocket.on("stop-typing", ({ chatId, userId }) => {
+      if (!chatId || !userId) return;
+      const strChatId = String(chatId);
       setTypingUsers((prev) => ({
         ...prev,
-        [chatId]: (prev[chatId] || []).filter((t) => t.userId !== userId),
+        [strChatId]: (prev[strChatId] || []).filter((t) => String(t.userId) !== String(userId)),
       }));
     });
 
@@ -330,7 +372,6 @@ export const SocketProvider = ({ children }) => {
     });
 
     newSocket.on("status-deleted", (statusId) => {
-      // Just re-fetch for simplicity to remove deleted status from grouped view
       useStatusStore.getState().fetchStatuses();
     });
 
@@ -342,7 +383,7 @@ export const SocketProvider = ({ children }) => {
       setCallerName(data.name);
       setIsVideoCall(data.isVideoCall);
       setCallChatId(data.chatId);
-      setIncomingIceCandidates([]); // Reset candidates on new call
+      setIncomingIceCandidates([]);
       playNotificationSound();
     });
 
@@ -351,9 +392,11 @@ export const SocketProvider = ({ children }) => {
     });
 
     return () => {
+      window.removeEventListener("online", handleOnline);
       newSocket.disconnect();
+      socketRef.current = null;
     };
-  }, [authUser]);
+  }, [authUser?._id]);
 
   const clearCall = () => {
     setReceivingCall(false);

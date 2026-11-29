@@ -199,19 +199,22 @@ const useChatStore = create((set, get) => ({
 
   // ── Add Message (from socket) ──────────────────────────────────────────────
   addMessage: (message) => {
+    if (!message || !message._id) return;
     set((state) => {
-      // Avoid duplicates or replace if same client message
-      if (state.messages.some((m) => m._id === message._id)) return {};
-      // If we have an optimistic message with same tempId or matching text & timestamp
-      const withoutTemp = state.messages.filter(
-        (m) =>
-          !(
-            m.status === "sending" &&
-            m.sender?._id === message.sender?._id &&
-            m.content === message.content &&
-            Math.abs(new Date(m.createdAt) - new Date(message.createdAt)) < 5000
-          ),
-      );
+      // 1. Avoid duplicates
+      if (state.messages.some((m) => String(m._id) === String(message._id))) {
+        return {};
+      }
+      // 2. Remove matching optimistic sending message
+      const msgSenderId = String(message.sender?._id || message.sender || "");
+      const withoutTemp = state.messages.filter((m) => {
+        if (m.status !== "sending") return true;
+        const mSenderId = String(m.sender?._id || m.sender || "");
+        const isSameSender = mSenderId === msgSenderId;
+        const isSameContent = (m.content || "").trim() === (message.content || "").trim();
+        const isSameTime = Math.abs(new Date(m.createdAt).getTime() - new Date(message.createdAt).getTime()) < 10000;
+        return !(isSameSender && isSameContent && isSameTime);
+      });
       return { messages: [...withoutTemp, message] };
     });
   },
@@ -326,28 +329,28 @@ const useChatStore = create((set, get) => ({
 
   // ── Update Message Status ──────────────────────────────────────────────────
   updateMessageStatus: (messageId, status, userId) => {
+    const strMessageId = String(messageId);
+    const strUserId = String(userId);
     set((state) => ({
       messages: state.messages.map((msg) => {
-        if (msg._id !== messageId) return msg;
+        if (String(msg._id) !== strMessageId) return msg;
+        if (status === "read") {
+          const readBy = msg.readBy || [];
+          const exists = readBy.some((r) => String(r.userId?._id || r.userId) === strUserId);
+          return {
+            ...msg,
+            status: "read",
+            readBy: exists ? readBy : [...readBy, { userId, at: new Date() }],
+          };
+        }
         if (status === "delivered") {
-          const exists = msg.deliveredTo?.some((d) => d.userId === userId);
-          if (!exists)
-            return {
-              ...msg,
-              deliveredTo: [
-                ...(msg.deliveredTo || []),
-                { userId, at: new Date() },
-              ],
-              status: "delivered",
-            };
-        } else if (status === "read") {
-          const exists = msg.readBy?.some((r) => r.userId === userId);
-          if (!exists)
-            return {
-              ...msg,
-              readBy: [...(msg.readBy || []), { userId, at: new Date() }],
-              status: "read",
-            };
+          const deliveredTo = msg.deliveredTo || [];
+          const exists = deliveredTo.some((d) => String(d.userId?._id || d.userId) === strUserId);
+          return {
+            ...msg,
+            status: msg.status === "read" ? "read" : "delivered",
+            deliveredTo: exists ? deliveredTo : [...deliveredTo, { userId, at: new Date() }],
+          };
         }
         return msg;
       }),
@@ -536,13 +539,14 @@ const useChatStore = create((set, get) => ({
 
   // ── Update Unread Count ────────────────────────────────────────────────────
   incrementUnread: (chatId) => {
-    const currentUserId = useAuthStore.getState().authUser?._id;
+    const currentUserId = String(useAuthStore.getState().authUser?._id || "");
+    const strChatId = String(chatId);
     set((state) => ({
       chats: state.chats.map((c) => {
-        if (c._id !== chatId) return c;
+        if (String(c._id) !== strChatId) return c;
         const userStates = (c.userStates || []).map((s) => {
-          const sUid = String(s.userId?._id || s.userId);
-          if (sUid === String(currentUserId)) {
+          const sUid = String(s.userId?._id || s.userId || "");
+          if (sUid === currentUserId) {
             return { ...s, unreadCount: (s.unreadCount || 0) + 1 };
           }
           return s;
@@ -553,14 +557,15 @@ const useChatStore = create((set, get) => ({
   },
 
   updateLatestMessage: (chatId, message) => {
+    const strChatId = String(chatId);
     set((state) => ({
       chats: state.chats
         .map((c) =>
-          c._id === chatId
-            ? { ...c, latestMessage: message, updatedAt: new Date() }
+          String(c._id) === strChatId
+            ? { ...c, latestMessage: message, updatedAt: message.createdAt || new Date() }
             : c,
         )
-        .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt)),
+        .sort((a, b) => new Date(b.updatedAt || b.createdAt) - new Date(a.updatedAt || a.createdAt)),
     }));
   },
 }));

@@ -119,7 +119,7 @@ const ContactsList = ({ onSelectChat, onBack }) => {
                   </span>
                 </div>
                 {users.map((c) => {
-                  const isOnline = onlineUsers.includes(c._id);
+                  const isOnline = (onlineUsers || []).some((id) => String(id) === String(c._id));
                   return (
                     <div
                       key={c._id}
