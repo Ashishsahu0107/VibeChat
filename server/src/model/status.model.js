@@ -36,6 +36,7 @@ const statusSchema = new mongoose.Schema(
 );
 
 statusSchema.index({ sender: 1, expiresAt: 1 });
+statusSchema.index({ expiresAt: 1, createdAt: 1 });
 
 const Status = mongoose.model("Status", statusSchema);
 

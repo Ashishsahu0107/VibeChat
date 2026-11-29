@@ -92,7 +92,7 @@ const VideoCall = ({
         };
 
         peer.onicecandidate = (event) => {
-          if (event.candidate) {
+          if (event.candidate && socket) {
             socket.emit("ice-candidate", {
               to: isReceiving ? callerId : calleeId,
               candidate: event.candidate,
@@ -122,7 +122,9 @@ const VideoCall = ({
 
           const answer = await peer.createAnswer();
           await peer.setLocalDescription(answer);
-          socket.emit("answer-call", { signal: answer, to: callerId });
+          if (socket) {
+            socket.emit("answer-call", { signal: answer, to: callerId });
+          }
           setIsConnecting(false);
         } else {
           const offer = await peer.createOffer({
@@ -130,13 +132,15 @@ const VideoCall = ({
             offerToReceiveAudio: true,
           });
           await peer.setLocalDescription(offer);
-          socket.emit("call-user", {
-            userToCall: calleeId,
-            signalData: offer,
-            from: authUser._id,
-            name: authUser.fullName,
-            isVideoCall: true,
-          });
+          if (socket) {
+            socket.emit("call-user", {
+              userToCall: calleeId,
+              signalData: offer,
+              from: authUser._id,
+              name: authUser.fullName,
+              isVideoCall: true,
+            });
+          }
         }
       } catch (err) {
         console.error("Error accessing media devices.", err);
@@ -185,14 +189,18 @@ const VideoCall = ({
       endCall();
     };
 
-    socket.on("call-accepted", handleCallAccepted);
-    socket.on("ice-candidate", handleIceCandidate);
-    socket.on("call-ended", handleCallEnded);
+    if (socket) {
+      socket.on("call-accepted", handleCallAccepted);
+      socket.on("ice-candidate", handleIceCandidate);
+      socket.on("call-ended", handleCallEnded);
+    }
 
     return () => {
-      socket.off("call-accepted", handleCallAccepted);
-      socket.off("ice-candidate", handleIceCandidate);
-      socket.off("call-ended", handleCallEnded);
+      if (socket) {
+        socket.off("call-accepted", handleCallAccepted);
+        socket.off("ice-candidate", handleIceCandidate);
+        socket.off("call-ended", handleCallEnded);
+      }
       endCall();
     };
   }, []);
@@ -222,7 +230,9 @@ const VideoCall = ({
   };
 
   const leaveCall = () => {
-    socket.emit("end-call", { to: isReceiving ? callerId : calleeId });
+    if (socket) {
+      socket.emit("end-call", { to: isReceiving ? callerId : calleeId });
+    }
     endCall();
   };
 

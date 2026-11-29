@@ -69,13 +69,20 @@ const Chat = () => {
   };
 
   return (
-    <div className="h-screen h-[100dvh] flex bg-[#07090e] overflow-hidden relative font-sans text-slate-100">
+    <div className="h-screen h-[100dvh] flex bg-[#060813] bg-dark-mesh overflow-hidden relative font-sans text-slate-100">
+      {/* ── Ambient Background Glow for Glass Refraction ──────────────────────── */}
+      <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
+        <div className="absolute top-1/4 left-1/3 w-[500px] h-[500px] rounded-full bg-[#7C3AED]/10 blur-[130px]" />
+        <div className="absolute bottom-1/4 right-1/4 w-[450px] h-[450px] rounded-full bg-[#06B6D4]/10 blur-[120px]" />
+        <div className="absolute top-10 right-10 w-[400px] h-[400px] rounded-full bg-[#2563EB]/08 blur-[140px]" />
+      </div>
+
       {/* ── Desktop Left Icon Rail ───────────────────────────────────────────── */}
-      <div className="hidden md:flex flex-col items-center py-5 bg-[#0a0f1d]/85 backdrop-blur-2xl border-r border-white/10 w-[74px] shrink-0 justify-between z-20 shadow-xl shadow-black/40">
+      <div className="hidden md:flex flex-col items-center py-5 bg-[#060813]/80 backdrop-blur-2xl border-r border-white/[0.08] w-[74px] shrink-0 justify-between z-20 shadow-xl shadow-black/40">
         <div className="flex flex-col gap-3 w-full items-center">
           {/* Profile avatar with glowing ring */}
-          <div className="w-11 h-11 rounded-full p-[2px] bg-gradient-to-tr from-[#6D28D9] to-[#8B5CF6] shadow-lg shadow-purple-600/25 mb-3 cursor-pointer hover:scale-105 transition-transform" onClick={() => handleTabSwitch('settings')}>
-            <div className="w-full h-full rounded-full overflow-hidden bg-slate-900">
+          <div className="w-11 h-11 rounded-full p-[2px] bg-gradient-to-tr from-[#2563EB] via-[#7C3AED] to-[#06B6D4] shadow-lg shadow-purple-600/30 mb-3 cursor-pointer hover:scale-105 transition-transform" onClick={() => handleTabSwitch('settings')}>
+            <div className="w-full h-full rounded-full overflow-hidden bg-slate-900 border border-white/20">
               <img
                 src={authUser?.profilePic || `https://ui-avatars.com/api/?name=${encodeURIComponent(authUser?.fullName || 'U')}&background=7c3aed&color=fff`}
                 alt={authUser?.fullName}
@@ -95,7 +102,7 @@ const Chat = () => {
                   onClick={() => handleTabSwitch(item.id)}
                   className={`w-11 h-11 flex items-center justify-center rounded-2xl transition-all duration-200 cursor-pointer ${
                     isActive
-                      ? 'bg-[#7C3AED] text-white shadow-lg shadow-purple-600/35 border border-purple-400/25 scale-105'
+                      ? 'bg-gradient-to-tr from-blue-600 via-purple-600 to-cyan-500 text-white shadow-lg shadow-purple-600/35 border border-white/25 scale-105'
                       : 'text-slate-400 hover:text-white hover:bg-white/[0.08]'
                   }`}
                 >
@@ -123,7 +130,7 @@ const Chat = () => {
       <div className={`flex flex-1 h-full overflow-hidden ${selectedChat ? 'pb-0' : 'pb-[4.5rem]'} md:pb-0 relative z-10`}>
         {/* Sidebar */}
         <div
-          className={`shrink-0 border-r border-white/10 transition-all duration-200 md:w-[320px] lg:w-[360px] xl:w-[400px] bg-[#0c1324]/80 backdrop-blur-2xl ${
+          className={`shrink-0 border-r border-white/[0.08] transition-all duration-200 md:w-[320px] lg:w-[360px] xl:w-[400px] bg-[#080d1a]/80 backdrop-blur-2xl ${
             selectedChat ? 'hidden md:block' : 'w-full block'
           }`}
         >
@@ -132,7 +139,7 @@ const Chat = () => {
 
         {/* Chat Window */}
         <div
-          className={`flex-1 h-full transition-all duration-200 bg-[#07090e]/70 backdrop-blur-md ${
+          className={`flex-1 h-full transition-all duration-200 bg-[#060813]/60 backdrop-blur-md ${
             selectedChat ? 'flex flex-col' : 'hidden md:flex flex-col'
           }`}
         >
@@ -147,7 +154,7 @@ const Chat = () => {
               <div className="w-80 h-80 rounded-full bg-gradient-to-tr from-cyan-500/15 via-blue-600/10 to-purple-600/15 blur-[80px] pointer-events-none absolute" />
 
               <div className="relative z-10 glass-card p-10 max-w-md border border-white/15 shadow-2xl shadow-blue-950/40">
-                <div className="w-20 h-20 rounded-3xl bg-gradient-to-tr from-cyan-500/20 via-blue-600/20 to-purple-600/20 border border-white/15 flex items-center justify-center mb-6 mx-auto text-cyan-400 shadow-xl shadow-cyan-500/15">
+                <div className="w-20 h-20 rounded-3xl bg-gradient-to-tr from-cyan-500/20 via-blue-600/20 to-purple-600/20 border border-white/20 flex items-center justify-center mb-6 mx-auto text-cyan-400 shadow-xl shadow-cyan-500/20">
                   <FiMessageSquare size={36} className="drop-shadow" />
                 </div>
                 <h2 className="text-2xl font-bold text-white mb-2">VibeChat Workspace</h2>
@@ -173,7 +180,7 @@ const Chat = () => {
 
       {/* ── Mobile Bottom Navigation ─────────────────────────────────────────── */}
       {!selectedChat && (
-        <div className="md:hidden fixed bottom-0 left-0 right-0 bg-[#0a0f1d]/90 backdrop-blur-2xl border-t border-white/10 z-50 shadow-2xl">
+        <div className="md:hidden fixed bottom-0 left-0 right-0 bg-[#060813]/90 backdrop-blur-2xl border-t border-white/[0.08] z-50 shadow-2xl">
           <div className="flex justify-around items-center px-4 py-2 pb-safe">
             {NAV_ITEMS.map((item) => {
               const isActive = activeTab === item.id;
@@ -183,11 +190,11 @@ const Chat = () => {
                   onClick={() => handleTabSwitch(item.id)}
                   className={`flex flex-col items-center gap-1 py-1.5 px-3 rounded-xl transition-all cursor-pointer ${
                     isActive
-                      ? 'text-[#A78BFA] font-semibold scale-105'
+                      ? 'text-cyan-300 font-semibold scale-105'
                       : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
-                  <div className={isActive ? 'drop-shadow-[0_0_8px_rgba(167,139,250,0.6)]' : ''}>
+                  <div className={isActive ? 'drop-shadow-[0_0_10px_rgba(6,182,212,0.6)] text-cyan-300' : ''}>
                     {item.icon}
                   </div>
                   <span className="text-[10px] font-medium tracking-tight">{item.label}</span>

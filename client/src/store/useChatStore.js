@@ -536,10 +536,18 @@ const useChatStore = create((set, get) => ({
 
   // ── Update Unread Count ────────────────────────────────────────────────────
   incrementUnread: (chatId) => {
+    const currentUserId = useAuthStore.getState().authUser?._id;
     set((state) => ({
       chats: state.chats.map((c) => {
         if (c._id !== chatId) return c;
-        return c;
+        const userStates = (c.userStates || []).map((s) => {
+          const sUid = String(s.userId?._id || s.userId);
+          if (sUid === String(currentUserId)) {
+            return { ...s, unreadCount: (s.unreadCount || 0) + 1 };
+          }
+          return s;
+        });
+        return { ...c, userStates };
       }),
     }));
   },

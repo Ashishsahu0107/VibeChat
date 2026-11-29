@@ -10,8 +10,8 @@ export const fetchChats = async (req, res) => {
     const chats = await Chat.find({
       users: req.user._id,
     })
-      .populate("users", "-password")
-      .populate("groupAdmins", "-password")
+      .populate("users", "fullName profilePic email isOnline lastSeen")
+      .populate("groupAdmins", "fullName profilePic email")
       .populate({
         path: "latestMessage",
         populate: { path: "sender", select: "fullName profilePic email" },
@@ -36,7 +36,7 @@ export const accessChat = async (req, res) => {
       isGroupChat: false,
       users: { $all: [req.user._id, userId] },
     })
-      .populate("users", "-password")
+      .populate("users", "fullName profilePic email isOnline lastSeen")
       .populate({
         path: "latestMessage",
         populate: { path: "sender", select: "fullName profilePic email" },
@@ -55,7 +55,7 @@ export const accessChat = async (req, res) => {
 
     const created = await Chat.create(chatData);
     const fullChat = await Chat.findById(created._id)
-      .populate("users", "-password")
+      .populate("users", "fullName profilePic email isOnline lastSeen")
       .lean();
     res.status(200).json(fullChat);
   } catch (error) {
@@ -96,8 +96,8 @@ export const createGroupChat = async (req, res) => {
     });
 
     const fullGroupChat = await Chat.findById(groupChat._id)
-      .populate("users", "-password")
-      .populate("groupAdmins", "-password")
+      .populate("users", "fullName profilePic email isOnline lastSeen")
+      .populate("groupAdmins", "fullName profilePic email")
       .lean();
 
     // Notify all members via socket
@@ -139,8 +139,8 @@ export const renameGroup = async (req, res) => {
     const updatedChat = await Chat.findByIdAndUpdate(chatId, update, {
       new: true,
     })
-      .populate("users", "-password")
-      .populate("groupAdmins", "-password")
+      .populate("users", "fullName profilePic email isOnline lastSeen")
+      .populate("groupAdmins", "fullName profilePic email")
       .lean();
 
     try {
@@ -192,8 +192,8 @@ export const updateGroupAvatar = async (req, res) => {
       { groupAvatar: result.secure_url },
       { new: true },
     )
-      .populate("users", "-password")
-      .populate("groupAdmins", "-password")
+      .populate("users", "fullName profilePic email isOnline lastSeen")
+      .populate("groupAdmins", "fullName profilePic email")
       .lean();
 
     try {
@@ -226,8 +226,8 @@ export const addToGroup = async (req, res) => {
       { $push: { users: userId, userStates: { userId } } },
       { new: true },
     )
-      .populate("users", "-password")
-      .populate("groupAdmins", "-password")
+      .populate("users", "fullName profilePic email isOnline lastSeen")
+      .populate("groupAdmins", "fullName profilePic email")
       .lean();
 
     try {
@@ -266,8 +266,8 @@ export const removeFromGroup = async (req, res) => {
       { $pull: { users: userId, userStates: { userId }, groupAdmins: userId } },
       { new: true },
     )
-      .populate("users", "-password")
-      .populate("groupAdmins", "-password")
+      .populate("users", "fullName profilePic email isOnline lastSeen")
+      .populate("groupAdmins", "fullName profilePic email")
       .lean();
 
     try {
@@ -301,8 +301,8 @@ export const makeAdmin = async (req, res) => {
       { $addToSet: { groupAdmins: userId } },
       { new: true },
     )
-      .populate("users", "-password")
-      .populate("groupAdmins", "-password")
+      .populate("users", "fullName profilePic email isOnline lastSeen")
+      .populate("groupAdmins", "fullName profilePic email")
       .lean();
 
     try {

@@ -403,7 +403,7 @@ export const login = async (req, res) => {
         .json({ error: "Please provide a valid email address" });
     }
 
-    const user = await User.findOne({ email });
+    const user = await User.findOne({ email }).lean();
 
     if (!user) {
       return res.status(400).json({ error: "Invalid credentials" });

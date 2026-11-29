@@ -332,18 +332,22 @@ const Register = () => {
   return (
     <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4 py-8 relative z-10 font-sans">
       {/* =====================================================================
-          EXACT FIGMA MOBILE CARD CONTAINER (Clean White Screen on Deep Purple Canvas)
+          FUTURISTIC GLASSMORPHISM CARD: REGISTER / OTP VERIFY
           ===================================================================== */}
       <motion.div
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full max-w-[390px] rounded-[32px] bg-white border border-purple-100 shadow-[0_25px_70px_rgba(109,40,217,0.22)] p-7 sm:p-8 relative overflow-hidden text-gray-900"
+        className="w-full max-w-[420px] rounded-[32px] glass-card p-7 sm:p-9 relative overflow-hidden text-slate-100 border border-white/15 shadow-[0_30px_90px_rgba(0,0,0,0.7),0_0_50px_rgba(124,58,237,0.18)]"
       >
+        {/* Ambient Corner Refraction Glows */}
+        <div className="absolute -top-24 -right-24 w-48 h-48 bg-gradient-to-br from-cyan-500/18 to-purple-600/18 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-24 -left-24 w-48 h-48 bg-gradient-to-tr from-blue-600/18 to-cyan-500/18 rounded-full blur-3xl pointer-events-none" />
+
         <AnimatePresence mode="wait">
           {step === "form" ? (
             /* =====================================================================
-               SCREEN 6: REGISTER (Create Account / Join ChatApp)
+               STEP 1: CREATE ACCOUNT (Glassmorphism Form)
                ===================================================================== */
             <motion.div
               key="screen-6-register"
@@ -351,25 +355,42 @@ const Register = () => {
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -16 }}
               transition={{ duration: 0.22 }}
+              className="relative z-10"
             >
               {/* Header: ChatApp Logo + Create Account + Join ChatApp */}
               <div className="text-center mb-6">
-                <ChatAppLogo size={52} className="mb-3.5" />
-                <h2 className="text-2xl font-bold text-gray-900 tracking-tight">
+                <div className="inline-flex items-center justify-center rounded-2xl bg-gradient-to-tr from-[#2563EB] via-[#7C3AED] to-[#06B6D4] text-white shadow-lg shadow-purple-600/35 border border-white/25 mx-auto mb-3.5 w-[54px] h-[54px]">
+                  <svg
+                    width={28}
+                    height={28}
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    xmlns="http://www.w3.org/2000/svg"
+                  >
+                    <path
+                      d="M12 3C6.477 3 2 6.918 2 11.75C2 14.156 3.12 16.326 4.965 17.868C4.52 19.467 3.53 20.843 3.495 20.892C3.33 21.121 3.376 21.439 3.6 21.611C3.722 21.706 3.869 21.75 4.015 21.75C4.12 21.75 4.225 21.724 4.321 21.671C6.273 20.605 7.828 19.866 8.529 19.504C9.627 19.824 10.792 20 12 20C17.523 20 22 16.082 22 11.75C22 6.918 17.523 3 12 3Z"
+                      fill="currentColor"
+                    />
+                    <circle cx="8" cy="11.75" r="1.5" fill="#FFFFFF" />
+                    <circle cx="12" cy="11.75" r="1.5" fill="#FFFFFF" />
+                    <circle cx="16" cy="11.75" r="1.5" fill="#FFFFFF" />
+                  </svg>
+                </div>
+                <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
                   Create Account
                 </h2>
-                <p className="text-xs sm:text-sm font-medium text-gray-500 mt-0.5">
-                  Join ChatApp
+                <p className="text-xs sm:text-sm font-medium text-slate-300/80 mt-1">
+                  Join the VibeChat community
                 </p>
               </div>
 
               <form onSubmit={handleSignUp} className="space-y-3.5">
                 {/* 1. Full Name */}
-                <div className="flex items-center gap-3 px-4 py-3.5 rounded-2xl bg-[#F9FAFB] border border-gray-200 text-gray-900 transition-all focus-within:border-[#7C3AED] focus-within:ring-2 focus-within:ring-[#7C3AED]/20 focus-within:bg-white">
-                  <FiUser className="text-gray-400 shrink-0" size={18} />
+                <div className="flex items-center gap-3 px-4 py-3.5 rounded-2xl bg-white/[0.04] border border-white/12 text-white transition-all focus-within:border-cyan-400 focus-within:ring-2 focus-within:ring-cyan-500/20 focus-within:bg-white/[0.07] backdrop-blur-md shadow-inner">
+                  <FiUser className="text-slate-400 shrink-0" size={18} />
                   <input
                     type="text"
-                    className="grow bg-transparent text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none"
+                    className="grow bg-transparent text-sm text-white placeholder:text-slate-400/80 focus:outline-none"
                     placeholder="Full Name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
@@ -379,17 +400,17 @@ const Register = () => {
 
                 {/* 2. Email or Phone */}
                 <div
-                  className={`flex items-center gap-3 px-4 py-3.5 rounded-2xl bg-[#F9FAFB] border text-gray-900 transition-all focus-within:border-[#7C3AED] focus-within:ring-2 focus-within:ring-[#7C3AED]/20 focus-within:bg-white ${
+                  className={`flex items-center gap-3 px-4 py-3.5 rounded-2xl bg-white/[0.04] border text-white transition-all focus-within:border-cyan-400 focus-within:ring-2 focus-within:ring-cyan-500/20 focus-within:bg-white/[0.07] backdrop-blur-md shadow-inner ${
                     email && !validateEmail(email)
-                      ? "border-rose-500"
-                      : "border-gray-200"
+                      ? "border-rose-500/60"
+                      : "border-white/12"
                   }`}
                 >
-                  <FiMail className="text-gray-400 shrink-0" size={18} />
+                  <FiMail className="text-slate-400 shrink-0" size={18} />
                   <input
                     type="email"
-                    className="grow bg-transparent text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none"
-                    placeholder="Email or Phone"
+                    className="grow bg-transparent text-sm text-white placeholder:text-slate-400/80 focus:outline-none"
+                    placeholder="Email Address"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
@@ -397,11 +418,11 @@ const Register = () => {
                 </div>
 
                 {/* 3. Password */}
-                <div className="flex items-center gap-3 px-4 py-3.5 rounded-2xl bg-[#F9FAFB] border border-gray-200 text-gray-900 transition-all focus-within:border-[#7C3AED] focus-within:ring-2 focus-within:ring-[#7C3AED]/20 focus-within:bg-white">
-                  <FiLock className="text-gray-400 shrink-0" size={18} />
+                <div className="flex items-center gap-3 px-4 py-3.5 rounded-2xl bg-white/[0.04] border border-white/12 text-white transition-all focus-within:border-cyan-400 focus-within:ring-2 focus-within:ring-cyan-500/20 focus-within:bg-white/[0.07] backdrop-blur-md shadow-inner">
+                  <FiLock className="text-slate-400 shrink-0" size={18} />
                   <input
                     type={showPassword ? "text" : "password"}
-                    className="grow bg-transparent text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none"
+                    className="grow bg-transparent text-sm text-white placeholder:text-slate-400/80 focus:outline-none"
                     placeholder="Password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -411,18 +432,18 @@ const Register = () => {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="text-gray-400 hover:text-gray-700 transition-colors focus:outline-none cursor-pointer"
+                    className="text-slate-400 hover:text-white transition-colors focus:outline-none cursor-pointer"
                   >
                     {showPassword ? <FiEyeOff size={16} /> : <FiEye size={16} />}
                   </button>
                 </div>
 
                 {/* 4. Confirm Password */}
-                <div className="flex items-center gap-3 px-4 py-3.5 rounded-2xl bg-[#F9FAFB] border border-gray-200 text-gray-900 transition-all focus-within:border-[#7C3AED] focus-within:ring-2 focus-within:ring-[#7C3AED]/20 focus-within:bg-white">
-                  <FiLock className="text-gray-400 shrink-0" size={18} />
+                <div className="flex items-center gap-3 px-4 py-3.5 rounded-2xl bg-white/[0.04] border border-white/12 text-white transition-all focus-within:border-cyan-400 focus-within:ring-2 focus-within:ring-cyan-500/20 focus-within:bg-white/[0.07] backdrop-blur-md shadow-inner">
+                  <FiLock className="text-slate-400 shrink-0" size={18} />
                   <input
                     type={showConfirmPassword ? "text" : "password"}
-                    className="grow bg-transparent text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none"
+                    className="grow bg-transparent text-sm text-white placeholder:text-slate-400/80 focus:outline-none"
                     placeholder="Confirm Password"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
@@ -432,7 +453,7 @@ const Register = () => {
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="text-gray-400 hover:text-gray-700 transition-colors focus:outline-none cursor-pointer"
+                    className="text-slate-400 hover:text-white transition-colors focus:outline-none cursor-pointer"
                   >
                     {showConfirmPassword ? (
                       <FiEyeOff size={16} />
@@ -442,11 +463,11 @@ const Register = () => {
                   </button>
                 </div>
 
-                {/* Solid Purple Pill Button: Sign Up */}
+                {/* Glowing Gradient Pill Button: Sign Up */}
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full mt-3 py-3.5 rounded-full font-bold text-white bg-[#6D28D9] hover:bg-[#5B21B6] shadow-lg shadow-purple-600/30 transition-all duration-200 active:scale-[0.98] flex items-center justify-center cursor-pointer disabled:opacity-50 text-sm sm:text-base"
+                  className="btn-glow w-full mt-3 py-3.5 rounded-full font-bold text-white shadow-lg transition-all duration-200 active:scale-[0.98] flex items-center justify-center cursor-pointer disabled:opacity-50 text-sm sm:text-base"
                 >
                   {loading ? (
                     <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -457,11 +478,11 @@ const Register = () => {
               </form>
 
               {/* Footer: Already have an account? Login */}
-              <p className="text-center text-xs sm:text-sm text-gray-500 mt-5">
+              <p className="text-center text-xs sm:text-sm text-slate-400 mt-6">
                 Already have an account?{" "}
                 <Link
                   to="/login"
-                  className="text-[#6D28D9] hover:text-[#5B21B6] font-bold transition-colors"
+                  className="text-cyan-300 hover:text-cyan-200 font-bold transition-colors"
                 >
                   Login
                 </Link>
@@ -469,7 +490,7 @@ const Register = () => {
             </motion.div>
           ) : (
             /* =====================================================================
-               SCREEN 7: OTP VERIFY (Verify OTP / Enter 6-digit code)
+               STEP 2: OTP VERIFY (Glassmorphism 6-digit Code Input)
                ===================================================================== */
             <motion.div
               key="screen-7-otp"
@@ -477,12 +498,13 @@ const Register = () => {
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: 16 }}
               transition={{ duration: 0.22 }}
+              className="relative z-10"
             >
               {/* Back button */}
               <button
                 type="button"
                 onClick={() => setStep("form")}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-gray-500 hover:text-gray-900 mb-2 cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-cyan-300 mb-2 cursor-pointer transition-colors"
               >
                 <FiArrowLeft size={14} />
                 <span>Back</span>
@@ -490,19 +512,21 @@ const Register = () => {
 
               {/* Header: Lavender OTP Badge + Verify OTP */}
               <div className="text-center mb-5">
-                <OtpBadgeLogo size={58} />
-                <h2 className="text-2xl font-bold text-gray-900 tracking-tight">
+                <div className="inline-flex items-center justify-center rounded-2xl bg-cyan-500/15 text-cyan-300 border border-cyan-400/30 shadow-md shadow-cyan-500/20 mx-auto mb-3.5 w-[56px] h-[56px]">
+                  <FiMail size={26} className="text-cyan-300" />
+                </div>
+                <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
                   Verify OTP
                 </h2>
-                <p className="text-xs sm:text-sm text-gray-500 mt-1">
-                  Enter the 6-digit code sent to
+                <p className="text-xs sm:text-sm text-slate-300/80 mt-1">
+                  Enter the 6-digit verification code sent to
                 </p>
-                <div className="mt-1.5 inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-purple-50 border border-purple-200 text-[#6D28D9] text-xs font-semibold">
+                <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.06] border border-white/15 text-cyan-300 text-xs font-semibold backdrop-blur-md">
                   <span>{email}</span>
                   <button
                     type="button"
                     onClick={() => setStep("form")}
-                    className="text-purple-400 hover:text-[#6D28D9] transition-colors cursor-pointer"
+                    className="text-slate-400 hover:text-cyan-300 transition-colors cursor-pointer"
                     title="Change email"
                   >
                     <FiEdit3 size={11} />
@@ -510,11 +534,11 @@ const Register = () => {
                 </div>
 
                 {ipBlocked && (
-                  <div className="mt-3 p-3 rounded-2xl bg-amber-50 border border-amber-200 text-left text-xs text-amber-900 animate-in fade-in">
-                    <div className="font-bold flex items-center gap-1.5 text-amber-950 mb-1">
+                  <div className="mt-3 p-3.5 rounded-2xl bg-amber-500/15 border border-amber-400/30 text-left text-xs text-amber-200 animate-in fade-in backdrop-blur-md">
+                    <div className="font-bold flex items-center gap-1.5 text-amber-100 mb-1">
                       <span>⚠️ Brevo IP Authorization Required</span>
                     </div>
-                    <p className="text-[11px] leading-relaxed text-amber-800">
+                    <p className="text-[11px] leading-relaxed text-amber-200/90">
                       Brevo blocked delivery to your inbox (525). To receive emails in your inbox, check your Gmail for Brevo's <strong>"Validate IP address"</strong> email, or disable IP blocking in <em>Brevo &gt; Security &gt; Authorized IPs</em>.
                     </p>
                   </div>
@@ -539,17 +563,17 @@ const Register = () => {
                       onKeyDown={(e) => handleOtpKeyDown(idx, e)}
                       className={`w-11 h-13 sm:w-12 sm:h-14 text-center text-xl sm:text-2xl font-extrabold rounded-2xl transition-all duration-200 focus:outline-none ${
                         digit
-                          ? "border-2 border-[#7C3AED] bg-purple-50/60 text-[#6D28D9] shadow-sm"
-                          : "border border-gray-200 bg-[#F9FAFB] text-gray-900 focus:border-[#7C3AED] focus:bg-white focus:ring-2 focus:ring-[#7C3AED]/20"
+                          ? "border-2 border-cyan-400 bg-cyan-500/15 text-cyan-300 shadow-[0_0_15px_rgba(6,182,212,0.35)]"
+                          : "border border-white/15 bg-white/[0.04] text-white focus:border-cyan-400 focus:bg-white/[0.07] focus:ring-2 focus:ring-cyan-500/25"
                       }`}
                     />
                   ))}
                 </div>
 
-                {/* Resend OTP in 00:xx (Figma Screen 7) */}
+                {/* Resend OTP in 00:xx */}
                 <div className="text-center text-xs">
                   {resendCooldown > 0 ? (
-                    <span className="text-[#6D28D9] font-semibold font-mono">
+                    <span className="text-cyan-400 font-semibold font-mono">
                       Resend OTP in {formatSeconds(resendCooldown)}
                     </span>
                   ) : (
@@ -557,7 +581,7 @@ const Register = () => {
                       type="button"
                       onClick={handleResendOtp}
                       disabled={resending}
-                      className="inline-flex items-center gap-1 text-[#6D28D9] hover:text-[#5B21B6] font-bold transition-colors cursor-pointer disabled:opacity-50"
+                      className="inline-flex items-center gap-1 text-cyan-300 hover:text-cyan-200 font-bold transition-colors cursor-pointer disabled:opacity-50"
                     >
                       <FiRefreshCw
                         size={12}
@@ -568,11 +592,11 @@ const Register = () => {
                   )}
                 </div>
 
-                {/* Solid Purple Pill Button: Verify (Figma Screen 7) */}
+                {/* Glowing Gradient Pill Button: Verify */}
                 <button
                   type="submit"
                   disabled={loading || otp.join("").length !== 6 || expiryCountdown <= 0}
-                  className="w-full py-3.5 rounded-full font-bold text-white bg-[#6D28D9] hover:bg-[#5B21B6] shadow-lg shadow-purple-600/30 transition-all duration-200 active:scale-[0.98] flex items-center justify-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed text-sm sm:text-base"
+                  className="btn-glow w-full py-3.5 rounded-full font-bold text-white shadow-lg transition-all duration-200 active:scale-[0.98] flex items-center justify-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed text-sm sm:text-base"
                 >
                   {loading ? (
                     <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />

@@ -81,7 +81,7 @@ const AudioCall = ({
         };
 
         peer.onicecandidate = (event) => {
-          if (event.candidate) {
+          if (event.candidate && socket) {
             socket.emit("ice-candidate", {
               to: isReceiving ? callerId : calleeId,
               candidate: event.candidate,
@@ -110,19 +110,23 @@ const AudioCall = ({
 
           const answer = await peer.createAnswer();
           await peer.setLocalDescription(answer);
-          socket.emit("answer-call", { to: callerId, signal: answer });
+          if (socket) {
+            socket.emit("answer-call", { to: callerId, signal: answer });
+          }
           startTimer();
           setCallAccepted(true);
         } else {
           const offer = await peer.createOffer();
           await peer.setLocalDescription(offer);
-          socket.emit("call-user", {
-            userToCall: calleeId,
-            signalData: offer,
-            from: authUser._id,
-            name: authUser.fullName,
-            callType: "audio",
-          });
+          if (socket) {
+            socket.emit("call-user", {
+              userToCall: calleeId,
+              signalData: offer,
+              from: authUser._id,
+              name: authUser.fullName,
+              callType: "audio",
+            });
+          }
         }
       } catch (err) {
         console.error("AudioCall error:", err);
@@ -180,14 +184,18 @@ const AudioCall = ({
       endCall();
     };
 
-    socket.on("call-accepted", handleCallAccepted);
-    socket.on("ice-candidate", handleIceCandidate);
-    socket.on("call-ended", handleCallEnded);
+    if (socket) {
+      socket.on("call-accepted", handleCallAccepted);
+      socket.on("ice-candidate", handleIceCandidate);
+      socket.on("call-ended", handleCallEnded);
+    }
 
     return () => {
-      socket.off("call-accepted", handleCallAccepted);
-      socket.off("ice-candidate", handleIceCandidate);
-      socket.off("call-ended", handleCallEnded);
+      if (socket) {
+        socket.off("call-accepted", handleCallAccepted);
+        socket.off("ice-candidate", handleIceCandidate);
+        socket.off("call-ended", handleCallEnded);
+      }
       endCall();
     };
   }, []);
@@ -231,7 +239,9 @@ const AudioCall = ({
   };
 
   const leaveCall = () => {
-    socket.emit("end-call", { to: isReceiving ? callerId : calleeId });
+    if (socket) {
+      socket.emit("end-call", { to: isReceiving ? callerId : calleeId });
+    }
     endCall();
   };
 

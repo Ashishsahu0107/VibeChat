@@ -30,6 +30,8 @@ const chatSchema = new mongoose.Schema(
 chatSchema.index({ users: 1 });
 chatSchema.index({ users: 1, updatedAt: -1 });
 chatSchema.index({ "userStates.userId": 1 });
+chatSchema.index({ latestMessage: 1 });
+chatSchema.index({ isGroupChat: 1, users: 1 });
 
 const Chat = mongoose.model("Chat", chatSchema);
 export default Chat;

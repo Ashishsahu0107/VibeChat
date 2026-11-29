@@ -68,22 +68,22 @@ const Navbar = () => {
     <nav
       className={`sticky top-0 z-[100] w-full transition-all duration-300 ${
         isScrolled
-          ? "bg-[#0a0f1d]/75 backdrop-blur-xl border-b border-white/10 shadow-xl shadow-black/30"
-          : "bg-[#07090e]/60 backdrop-blur-md border-b border-white/[0.06]"
+          ? "bg-[#060813]/80 backdrop-blur-2xl border-b border-white/[0.12] shadow-2xl shadow-black/50"
+          : "bg-[#060813]/50 backdrop-blur-xl border-b border-white/[0.07]"
       }`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-16">
           {/* Logo */}
           <Link to="/" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#6D28D9] to-[#8B5CF6] flex items-center justify-center text-white shadow-lg shadow-purple-600/35 border border-purple-400/20 group-hover:scale-105 transition-transform">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#2563EB] via-[#7C3AED] to-[#06B6D4] flex items-center justify-center text-white shadow-lg shadow-purple-600/30 border border-white/25 group-hover:scale-105 group-hover:shadow-cyan-500/25 transition-all">
               <FiMessageSquare size={20} className="drop-shadow" />
             </div>
             <div className="flex flex-col">
               <span className="text-xl font-bold text-gradient tracking-tight">
                 VibeChat
               </span>
-              <span className="text-[10px] text-purple-300/80 uppercase font-semibold tracking-widest -mt-1">
+              <span className="text-[10px] text-cyan-300/80 uppercase font-semibold tracking-widest -mt-1">
                 Real-Time
               </span>
             </div>
@@ -91,7 +91,7 @@ const Navbar = () => {
 
           {/* Desktop Navigation */}
           <div className="hidden md:flex items-center gap-7">
-            <div className="flex items-center gap-1 bg-white/[0.03] border border-white/[0.08] p-1 rounded-full backdrop-blur-md">
+            <div className="flex items-center gap-1 bg-white/[0.04] border border-white/[0.09] p-1 rounded-full backdrop-blur-md shadow-inner">
               {navLinks.map((link) => {
                 const isActive = location.pathname === link.to;
                 return (
@@ -100,7 +100,7 @@ const Navbar = () => {
                     to={link.to}
                     className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all duration-200 ${
                       isActive
-                        ? "bg-[#7C3AED] text-white shadow-md shadow-purple-600/30"
+                        ? "bg-gradient-to-r from-blue-600 via-purple-600 to-cyan-500 text-white shadow-md shadow-purple-600/30 border border-white/20"
                         : "text-slate-300 hover:text-white hover:bg-white/[0.06]"
                     }`}
                   >

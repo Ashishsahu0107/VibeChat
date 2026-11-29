@@ -57,6 +57,9 @@ import {
   EventModal,
   LocationModal,
   MessageInfoModal,
+  StickerModal,
+  CameraModal,
+  AudioModal,
 } from "./AttachmentModals";
 
 // ── Date Separator ─────────────────────────────────────────────────────────────
@@ -304,8 +307,211 @@ const AttachmentRenderer = ({ attachment, onMediaClick }) => {
   );
 };
 
+// ── Rich Content Renderer ──────────────────────────────────────────────────────
+const RichContentRenderer = ({ content, isMe, msgId }) => {
+  const [selectedPollOption, setSelectedPollOption] = useState(() => {
+    try {
+      return localStorage.getItem(`poll_vote_${msgId}`) || null;
+    } catch {
+      return null;
+    }
+  });
+
+  if (!content) return null;
+
+  // Poll Detection
+  if (content.startsWith("📊 *Poll:") || content.includes("*Poll:")) {
+    const lines = content.split("\n");
+    const titleLine = lines.find((l) => l.includes("*Poll:")) || lines[0];
+    const question = titleLine.replace(/.*\*Poll:\s*/, "").replace(/\*.*$/, "").trim();
+    const options = lines
+      .filter((l) => l.trim().startsWith("🔘") || l.trim().startsWith("•"))
+      .map((l) => l.replace(/^[🔘•]\s*/, "").trim())
+      .filter(Boolean);
+
+    const handleVote = (opt) => {
+      setSelectedPollOption(opt);
+      try {
+        localStorage.setItem(`poll_vote_${msgId}`, opt);
+      } catch {}
+    };
+
+    return (
+      <div className="space-y-2.5 my-1 min-w-[220px] max-w-[300px]">
+        <div className="flex items-center gap-2 pb-1 border-b border-white/10">
+          <span className="w-6 h-6 rounded-lg bg-amber-500/20 text-[#eab308] flex items-center justify-center text-xs">
+            📊
+          </span>
+          <span className="font-semibold text-xs tracking-wide text-white">Poll</span>
+        </div>
+        <p className="font-bold text-sm text-white break-words">{question}</p>
+        <div className="space-y-1.5">
+          {options.map((opt, idx) => {
+            const isSelected = selectedPollOption === opt;
+            const percentage = isSelected ? 100 : selectedPollOption ? 0 : 0;
+            return (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => handleVote(opt)}
+                className={`w-full text-left p-2.5 rounded-xl border transition-all relative overflow-hidden cursor-pointer ${
+                  isSelected
+                    ? "border-cyan-400 bg-cyan-500/20 text-white shadow-sm shadow-cyan-500/30"
+                    : "border-white/10 bg-white/[0.04] hover:bg-white/[0.08] text-slate-200"
+                }`}
+              >
+                {selectedPollOption && (
+                  <div
+                    className={`absolute inset-y-0 left-0 transition-all duration-300 ${
+                      isSelected ? "bg-cyan-500/30" : "bg-white/[0.04]"
+                    }`}
+                    style={{ width: `${percentage}%` }}
+                  />
+                )}
+                <div className="relative flex items-center justify-between gap-2 z-10 text-xs">
+                  <span className="font-medium truncate">{opt}</span>
+                  {isSelected && <span className="text-cyan-400 font-bold">✓</span>}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+        <div className="text-[10px] text-slate-400 pt-0.5">
+          {selectedPollOption ? "1 vote recorded" : "Tap an option to vote"}
+        </div>
+      </div>
+    );
+  }
+
+  // Location Sharing Detection
+  if (content.startsWith("📍 *Location") || content.includes("*Location Sharing*")) {
+    const latMatch = content.match(/Latitude:\s*([0-9.-]+)/i);
+    const lngMatch = content.match(/Longitude:\s*([0-9.-]+)/i);
+    const mapUrlMatch = content.match(/https:\/\/www\.google\.com\/maps[^\s]+/);
+    const lat = latMatch ? latMatch[1] : null;
+    const lng = lngMatch ? lngMatch[1] : null;
+    const mapUrl = mapUrlMatch
+      ? mapUrlMatch[0]
+      : lat && lng
+      ? `https://www.google.com/maps?q=${lat},${lng}`
+      : null;
+
+    return (
+      <div className="space-y-2 my-1 min-w-[210px] max-w-[280px]">
+        <div className="flex items-center gap-2 pb-1 border-b border-white/10">
+          <span className="w-6 h-6 rounded-lg bg-emerald-500/20 text-[#10b981] flex items-center justify-center text-xs">
+            📍
+          </span>
+          <span className="font-semibold text-xs text-white">Location Shared</span>
+        </div>
+        {lat && lng && (
+          <div className="text-xs text-slate-300 font-mono bg-black/25 px-2.5 py-1.5 rounded-lg border border-white/10">
+            {lat}, {lng}
+          </div>
+        )}
+        {mapUrl && (
+          <a
+            href={mapUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center justify-center gap-2 w-full py-2 px-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-semibold text-xs shadow-md shadow-emerald-600/20 transition-all hover:scale-102 cursor-pointer no-underline"
+          >
+            <IoLocation size={16} /> Open in Google Maps
+          </a>
+        )}
+      </div>
+    );
+  }
+
+  // Contact Card Detection
+  if (content.startsWith("👤 *Contact") || content.includes("*Contact Card*")) {
+    const nameMatch = content.match(/Name:\s*([^\n]+)/i);
+    const phoneMatch = content.match(/(?:Phone|Email):\s*([^\n]+)/i);
+    const name = nameMatch ? nameMatch[1].trim() : "Contact";
+    const phone = phoneMatch ? phoneMatch[1].trim() : "";
+
+    return (
+      <div className="space-y-2.5 my-1 min-w-[200px] max-w-[260px]">
+        <div className="flex items-center gap-2.5">
+          <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center text-white font-bold text-sm shadow-md">
+            {name.charAt(0).toUpperCase()}
+          </div>
+          <div className="min-w-0 flex-1">
+            <h4 className="font-bold text-xs text-white truncate">{name}</h4>
+            {phone && (
+              <p className="text-[11px] text-slate-300 truncate font-mono">{phone}</p>
+            )}
+          </div>
+        </div>
+        {phone && (
+          <button
+            type="button"
+            onClick={() => {
+              navigator.clipboard.writeText(phone);
+              toast.success("Contact info copied");
+            }}
+            className="w-full py-1.5 px-3 rounded-xl bg-white/[0.08] hover:bg-white/[0.15] border border-white/10 text-white font-medium text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            📋 Copy Info
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  // Event Detection
+  if (content.startsWith("📅 *Event:") || content.includes("*Event:")) {
+    const titleMatch = content.match(/\*Event:\s*([^*\n]+)\*/i);
+    const dateMatch = content.match(/🗓️\s*\*Date:\*\s*([^\n]+)/i);
+    const locMatch = content.match(/📍\s*\*Location:\*\s*([^\n]+)/i);
+
+    return (
+      <div className="space-y-2 my-1 min-w-[200px] max-w-[270px]">
+        <div className="flex items-center gap-2 pb-1 border-b border-white/10">
+          <span className="w-6 h-6 rounded-lg bg-rose-500/20 text-[#f43f5e] flex items-center justify-center text-xs">
+            📅
+          </span>
+          <span className="font-semibold text-xs text-white">Event</span>
+        </div>
+        <h4 className="font-bold text-sm text-white">
+          {titleMatch ? titleMatch[1].trim() : "Upcoming Event"}
+        </h4>
+        {dateMatch && (
+          <div className="text-xs text-slate-200 flex items-center gap-1.5">
+            <span>🗓️</span> {dateMatch[1].trim()}
+          </div>
+        )}
+        {locMatch && (
+          <div className="text-xs text-slate-300 flex items-center gap-1.5">
+            <span>📍</span> {locMatch[1].trim()}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // Sticker Detection
+  if (content.startsWith("✨ *Sticker:*") || content.includes("*Sticker:*")) {
+    const emojiMatch = content.match(/Sticker:\*\s*(\S+)/);
+    const emoji = emojiMatch ? emojiMatch[1] : "✨";
+    return (
+      <div className="py-1 px-2 flex items-center justify-center">
+        <span className="text-5xl filter drop-shadow-[0_4px_12px_rgba(0,0,0,0.5)] select-none hover:scale-110 transition-transform inline-block">
+          {emoji}
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <p className="text-[14px] leading-relaxed break-words whitespace-pre-wrap font-normal">
+      {content}
+    </p>
+  );
+};
+
 // ── Message Bubble ──────────────────────────────────────────────────────────────
-const MessageBubble = ({
+const MessageBubble = React.memo(({
   msg,
   isMe,
   isGroup,
@@ -392,8 +598,8 @@ const MessageBubble = ({
           className={`relative px-3.5 py-2.5 rounded-2xl shadow-lg cursor-pointer select-text transition-all
             ${
               isMe
-                ? "bg-[#7C3AED] hover:bg-[#6D28D9] text-white rounded-2xl rounded-br-xs border border-purple-400/25 shadow-md shadow-purple-600/30"
-                : "bg-[#181135]/90 backdrop-blur-xl text-slate-100 rounded-2xl rounded-bl-xs border border-purple-500/15 shadow-black/30"
+                ? "bg-gradient-to-r from-blue-600/90 via-purple-600/90 to-cyan-600/85 text-white rounded-2xl rounded-br-xs border border-white/20 shadow-md shadow-purple-600/25 backdrop-blur-md"
+                : "glass-panel bg-[#0d1428]/85 backdrop-blur-2xl text-slate-100 rounded-2xl rounded-bl-xs border border-white/[0.12] shadow-lg shadow-black/40"
             }
             ${isDeleted ? "opacity-60 italic" : ""}
           `}
@@ -411,11 +617,13 @@ const MessageBubble = ({
             </div>
           )}
 
-          {/* Text */}
+          {/* Text & Rich Content */}
           {msg.content && (
-            <p className="text-[14px] leading-relaxed break-words whitespace-pre-wrap font-normal">
-              {msg.content}
-            </p>
+            <RichContentRenderer
+              content={msg.content}
+              isMe={isMe}
+              msgId={msg._id}
+            />
           )}
 
           {/* Edited badge */}
@@ -469,7 +677,7 @@ const MessageBubble = ({
       </div>
     </div>
   );
-};
+});
 
 // ── Typing Indicator ─────────────────────────────────────────────────────────
 const TypingIndicator = ({ typingList, isGroup }) => {
@@ -540,7 +748,10 @@ const Chatting = ({ selectedUser, onBack }) => {
   const [isRecording, setIsRecording] = useState(false);
   const [recordedAudio, setRecordedAudio] = useState(null);
   const [selectedFile, setSelectedFile] = useState(null);
+  const [selectedFiles, setSelectedFiles] = useState([]);
   const [filePreview, setFilePreview] = useState(null);
+  const [filePreviews, setFilePreviews] = useState([]);
+  const [uploadProgress, setUploadProgress] = useState(null);
   const [replyTo, setReplyTo] = useState(null);
   const [editingMessage, setEditingMessage] = useState(null);
   const [contextMenu, setContextMenu] = useState(null); // { x, y, message }
@@ -555,8 +766,11 @@ const Chatting = ({ selectedUser, onBack }) => {
   const [showPollModal, setShowPollModal] = useState(false);
   const [showContactModal, setShowContactModal] = useState(false);
   const [showLocationModal, setShowLocationModal] = useState(false);
-  const [selectedMessageInfo, setSelectedMessageInfo] = useState(null);
   const [showEventModal, setShowEventModal] = useState(false);
+  const [showStickerModal, setShowStickerModal] = useState(false);
+  const [showCameraModal, setShowCameraModal] = useState(false);
+  const [showAudioModal, setShowAudioModal] = useState(false);
+  const [selectedMessageInfo, setSelectedMessageInfo] = useState(null);
 
   const messagesEndRef = useRef(null);
   const typingTimeoutRef = useRef(null);
@@ -565,6 +779,8 @@ const Chatting = ({ selectedUser, onBack }) => {
   const photoVideoInputRef = useRef(null);
   const cameraInputRef = useRef(null);
   const audioInputRef = useRef(null);
+  const attachmentMenuRef = useRef(null);
+  const attachmentButtonRef = useRef(null);
   const mediaRecorderRef = useRef(null);
   const audioChunksRef = useRef([]);
   const messagesContainerRef = useRef(null);
@@ -577,6 +793,11 @@ const Chatting = ({ selectedUser, onBack }) => {
     if (photoVideoInputRef.current) photoVideoInputRef.current.value = "";
     if (cameraInputRef.current) cameraInputRef.current.value = "";
     if (audioInputRef.current) audioInputRef.current.value = "";
+    setSelectedFiles([]);
+    setFilePreviews([]);
+    setSelectedFile(null);
+    setFilePreview(null);
+    setUploadProgress(null);
   };
 
   const contactsList = React.useMemo(() => {
@@ -607,60 +828,74 @@ const Chatting = ({ selectedUser, onBack }) => {
     }
   };
 
+  const handleDirectSendFile = async (file) => {
+    try {
+      setIsUploading(true);
+      const att = await uploadAttachment(file);
+      await sendMessage("", chatId, [att]);
+      playNotificationSound("send");
+      scrollToBottom();
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Failed to send attachment");
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
   const attachmentOptions = [
     {
       id: "document",
       label: "Document",
-      icon: <IoDocumentText size={20} className="text-[#8b5cf6]" />,
+      icon: <IoDocumentText size={22} className="text-[#a855f7]" />,
       action: () => documentInputRef.current?.click(),
     },
     {
       id: "photos_videos",
       label: "Photos & videos",
-      icon: <IoImages size={20} className="text-[#0284c7]" />,
+      icon: <IoImages size={22} className="text-[#38bdf8]" />,
       action: () => photoVideoInputRef.current?.click(),
     },
     {
       id: "camera",
       label: "Camera",
-      icon: <IoCamera size={20} className="text-[#ec4899]" />,
-      action: () => cameraInputRef.current?.click(),
+      icon: <IoCamera size={22} className="text-[#ec4899]" />,
+      action: () => setShowCameraModal(true),
     },
     {
       id: "audio",
       label: "Audio",
-      icon: <IoHeadset size={20} className="text-[#f97316]" />,
-      action: () => audioInputRef.current?.click(),
+      icon: <IoHeadset size={22} className="text-[#f97316]" />,
+      action: () => setShowAudioModal(true),
     },
     {
       id: "contact",
       label: "Contact",
-      icon: <IoPerson size={20} className="text-[#06b6d4]" />,
+      icon: <IoPerson size={22} className="text-[#06b6d4]" />,
       action: () => setShowContactModal(true),
     },
     {
       id: "location",
       label: "Location",
-      icon: <IoLocation size={20} className="text-[#10b981]" />,
+      icon: <IoLocation size={22} className="text-[#10b981]" />,
       action: () => setShowLocationModal(true),
     },
     {
       id: "poll",
       label: "Poll",
-      icon: <IoBarChart size={20} className="text-[#eab308]" />,
+      icon: <IoBarChart size={22} className="text-[#eab308]" />,
       action: () => setShowPollModal(true),
     },
     {
       id: "event",
       label: "Event",
-      icon: <IoCalendar size={20} className="text-[#f43f5e]" />,
+      icon: <IoCalendar size={22} className="text-[#f43f5e]" />,
       action: () => setShowEventModal(true),
     },
     {
       id: "sticker",
       label: "New sticker",
-      icon: <IoSparkles size={20} className="text-[#10b981]" />,
-      action: () => setShowEmojiPicker(true),
+      icon: <IoSparkles size={22} className="text-[#10b981]" />,
+      action: () => setShowStickerModal(true),
     },
   ];
 
@@ -701,6 +936,22 @@ const Chatting = ({ selectedUser, onBack }) => {
   useEffect(() => {
     scrollToBottom();
   }, [messages]);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (
+        attachmentMenuRef.current &&
+        !attachmentMenuRef.current.contains(e.target) &&
+        !attachmentButtonRef.current?.contains(e.target)
+      ) {
+        setShowAttachmentMenu(false);
+      }
+    };
+    if (showAttachmentMenu) {
+      document.addEventListener("mousedown", handleClickOutside);
+    }
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [showAttachmentMenu]);
 
   // ── Scroll ────────────────────────────────────────────────────────────────
   const scrollToBottom = () => {
@@ -746,28 +997,74 @@ const Chatting = ({ selectedUser, onBack }) => {
 
   // ── File / Attachment ─────────────────────────────────────────────────────
   const handleFileChange = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
 
-    const MAX_MEDIA_SIZE = 5 * 1024 * 1024; // 5 MB
-    const isImageOrVideo =
-      file.type.startsWith("image/") || file.type.startsWith("video/");
-    if (isImageOrVideo && file.size > MAX_MEDIA_SIZE) {
-      toast.error("Image and video size must be 5 MB or less");
-      clearFileInputs();
-      return;
+    const MAX_FILE_SIZE = 15 * 1024 * 1024; // 15 MB
+    const validFiles = [];
+    const newPreviews = [];
+
+    for (const file of files) {
+      if (file.size > MAX_FILE_SIZE) {
+        toast.error(`"${file.name}" exceeds 15 MB limit`);
+        continue;
+      }
+      validFiles.push(file);
+      if (file.type.startsWith("image/")) {
+        newPreviews.push({
+          file,
+          type: "image",
+          url: URL.createObjectURL(file),
+          name: file.name,
+          size: file.size,
+        });
+      } else if (file.type.startsWith("video/")) {
+        newPreviews.push({
+          file,
+          type: "video",
+          url: URL.createObjectURL(file),
+          name: file.name,
+          size: file.size,
+        });
+      } else if (file.type.startsWith("audio/")) {
+        newPreviews.push({
+          file,
+          type: "audio",
+          name: file.name,
+          size: file.size,
+        });
+      } else {
+        newPreviews.push({
+          file,
+          type: "document",
+          name: file.name,
+          size: file.size,
+        });
+      }
     }
 
-    setSelectedFile(file);
-    if (file.type.startsWith("image/")) {
-      setFilePreview({ type: "image", url: URL.createObjectURL(file) });
-    } else if (file.type.startsWith("video/")) {
-      setFilePreview({ type: "video", name: file.name });
-    } else if (file.type.startsWith("audio/")) {
-      setFilePreview({ type: "audio", name: file.name });
-    } else {
-      setFilePreview({ type: "document", name: file.name });
+    if (validFiles.length > 0) {
+      setSelectedFiles((prev) => [...prev, ...validFiles]);
+      setFilePreviews((prev) => [...prev, ...newPreviews]);
+      setSelectedFile(validFiles[0]);
+      setFilePreview(newPreviews[0]);
     }
+  };
+
+  const removeSelectedFile = (index) => {
+    setSelectedFiles((prev) => prev.filter((_, i) => i !== index));
+    setFilePreviews((prev) => {
+      const removed = prev[index];
+      if (removed?.url) URL.revokeObjectURL(removed.url);
+      const updated = prev.filter((_, i) => i !== index);
+      if (updated.length === 0) {
+        clearFileInputs();
+      } else {
+        setSelectedFile(updated[0].file);
+        setFilePreview(updated[0]);
+      }
+      return updated;
+    });
   };
 
   // ── Voice Recording ────────────────────────────────────────────────────────
@@ -828,14 +1125,21 @@ const Chatting = ({ selectedUser, onBack }) => {
       return;
     }
 
-    if (!content.trim() && !recordedAudio && !selectedFile) return;
+    if (!content.trim() && !recordedAudio && !selectedFile && selectedFiles.length === 0) return;
 
-    if (selectedFile) {
+    if (selectedFiles.length > 0) {
+      for (const f of selectedFiles) {
+        if (f.size > 15 * 1024 * 1024) {
+          toast.error(`"${f.name}" exceeds 15 MB limit`);
+          return;
+        }
+      }
+    } else if (selectedFile) {
       const isImageOrVideo =
         selectedFile.type.startsWith("image/") ||
         selectedFile.type.startsWith("video/");
-      if (isImageOrVideo && selectedFile.size > 5 * 1024 * 1024) {
-        toast.error("Image and video size must be 5 MB or less");
+      if (isImageOrVideo && selectedFile.size > 15 * 1024 * 1024) {
+        toast.error("Image and video size must be 15 MB or less");
         return;
       }
     }
@@ -848,7 +1152,7 @@ const Chatting = ({ selectedUser, onBack }) => {
     const currentReplyTo = replyTo;
 
     // Fast path: for text-only messages, immediately clear input and play sound
-    if (!selectedFile && !recordedAudio) {
+    if (!selectedFile && selectedFiles.length === 0 && !recordedAudio) {
       setContent("");
       setReplyTo(null);
       playNotificationSound("send");
@@ -863,19 +1167,29 @@ const Chatting = ({ selectedUser, onBack }) => {
         const att = await uploadAttachment(recordedAudio.file);
         attachments.push(att);
       }
-      if (selectedFile) {
+
+      if (selectedFiles.length > 0) {
+        for (let i = 0; i < selectedFiles.length; i++) {
+          setUploadProgress({ current: i + 1, total: selectedFiles.length });
+          const att = await uploadAttachment(selectedFiles[i]);
+          attachments.push(att);
+        }
+      } else if (selectedFile) {
         const att = await uploadAttachment(selectedFile);
         attachments.push(att);
       }
 
       await sendMessage(textToSend, chatId, attachments, currentReplyTo);
 
-      if (selectedFile || recordedAudio) {
+      if (selectedFiles.length > 0 || selectedFile || recordedAudio) {
         playNotificationSound("send");
         setContent("");
         setRecordedAudio(null);
         setSelectedFile(null);
+        setSelectedFiles([]);
         setFilePreview(null);
+        setFilePreviews([]);
+        setUploadProgress(null);
         setReplyTo(null);
         clearFileInputs();
         scrollToBottom();
@@ -887,6 +1201,7 @@ const Chatting = ({ selectedUser, onBack }) => {
       );
     } finally {
       setIsUploading(false);
+      setUploadProgress(null);
       isSendingRef.current = false;
     }
   };
@@ -1012,7 +1327,7 @@ const Chatting = ({ selectedUser, onBack }) => {
       )}
 
       {/* ── Header ───────────────────────────────────────────────────────── */}
-      <div className="flex items-center justify-between px-4 py-3 bg-[#0a0f1d]/85 backdrop-blur-xl border-b border-white/10 shadow-lg shadow-black/20 z-10 shrink-0">
+      <div className="flex items-center justify-between px-4 py-3 bg-[#060813]/80 backdrop-blur-2xl border-b border-white/[0.08] shadow-lg shadow-black/30 z-10 shrink-0">
         <div className="flex items-center gap-3">
           {onBack && (
             <button
@@ -1269,7 +1584,7 @@ const Chatting = ({ selectedUser, onBack }) => {
       )}
 
       {/* ── Composer ─────────────────────────────────────────────────────── */}
-      <div className="shrink-0 bg-[#0a0f1d]/85 backdrop-blur-2xl border-t border-white/10 p-2.5 sm:p-3.5 pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)]">
+      <div className="shrink-0 relative z-40 bg-[#060813]/85 backdrop-blur-2xl border-t border-white/[0.08] p-2.5 sm:p-3.5 pb-[calc(env(safe-area-inset-bottom,0px)+0.5rem)]">
         {/* Edit Banner */}
         {editingMessage && (
           <div className="flex items-center gap-2 px-4 py-2 bg-cyan-500/10 border border-cyan-500/20 rounded-xl mb-2">
@@ -1313,8 +1628,92 @@ const Chatting = ({ selectedUser, onBack }) => {
           </div>
         )}
 
-        {/* File Preview */}
-        {filePreview && (
+        {/* File Previews Strip (Multiple or Single) */}
+        {filePreviews.length > 0 ? (
+          <div className="mb-2 p-2.5 rounded-2xl bg-[#0b101c]/90 border border-white/10 backdrop-blur-xl space-y-2">
+            <div className="flex items-center justify-between px-1">
+              <span className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+                📎 {filePreviews.length} file{filePreviews.length > 1 ? "s" : ""} selected
+              </span>
+              <button
+                type="button"
+                onClick={clearFileInputs}
+                className="text-[11px] font-semibold text-rose-400 hover:text-rose-300 transition-colors cursor-pointer"
+              >
+                Clear all
+              </button>
+            </div>
+
+            {uploadProgress && (
+              <div className="space-y-1">
+                <div className="flex justify-between text-[10px] text-cyan-300 font-medium">
+                  <span>Uploading files...</span>
+                  <span>{uploadProgress.current} / {uploadProgress.total}</span>
+                </div>
+                <div className="w-full bg-white/10 rounded-full h-1.5 overflow-hidden">
+                  <div
+                    className="bg-gradient-to-r from-cyan-400 to-blue-500 h-1.5 rounded-full transition-all duration-300"
+                    style={{
+                      width: `${Math.round((uploadProgress.current / uploadProgress.total) * 100)}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="flex items-center gap-2.5 overflow-x-auto pb-1 max-h-28 scrollbar-thin">
+              {filePreviews.map((p, idx) => (
+                <div
+                  key={idx}
+                  className="relative group shrink-0 w-24 h-24 rounded-xl overflow-hidden border border-white/15 bg-black/40 flex flex-col items-center justify-center p-1"
+                >
+                  {p.type === "image" ? (
+                    <img
+                      src={p.url}
+                      alt={p.name}
+                      className="w-full h-full object-cover rounded-lg"
+                    />
+                  ) : p.type === "video" ? (
+                    <div className="flex flex-col items-center justify-center gap-1 text-center p-1">
+                      <FiPlay size={20} className="text-cyan-400" />
+                      <span className="text-[10px] text-slate-300 truncate w-full font-medium">
+                        {p.name}
+                      </span>
+                    </div>
+                  ) : p.type === "audio" ? (
+                    <div className="flex flex-col items-center justify-center gap-1 text-center p-1">
+                      <IoHeadset size={20} className="text-orange-400" />
+                      <span className="text-[10px] text-slate-300 truncate w-full font-medium">
+                        {p.name}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center gap-1 text-center p-1">
+                      <IoDocumentText size={20} className="text-purple-400" />
+                      <span className="text-[10px] text-slate-300 truncate w-full font-medium">
+                        {p.name}
+                      </span>
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => removeSelectedFile(idx)}
+                    className="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600/90 hover:bg-rose-500 text-white flex items-center justify-center shadow-md transition-all hover:scale-110 cursor-pointer"
+                    title="Remove"
+                  >
+                    <FiX size={12} />
+                  </button>
+                  {p.size && (
+                    <span className="absolute bottom-1 left-1 right-1 text-[9px] bg-black/75 text-slate-300 px-1 rounded truncate text-center pointer-events-none">
+                      {Math.round(p.size / 1024)} KB
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : filePreview ? (
           <div className="flex items-center gap-3 px-4 py-2 bg-white/[0.04] border border-white/10 rounded-xl mb-2">
             <div className="relative">
               {filePreview.type === "image" ? (
@@ -1348,7 +1747,7 @@ const Chatting = ({ selectedUser, onBack }) => {
               <FiTrash size={16} />
             </button>
           </div>
-        )}
+        ) : null}
 
         {/* Voice Preview */}
         {recordedAudio && (
@@ -1369,7 +1768,8 @@ const Chatting = ({ selectedUser, onBack }) => {
           <div className="relative">
             <button
               type="button"
-              onClick={() => {
+              onClick={(e) => {
+                e.stopPropagation();
                 setShowEmojiPicker(!showEmojiPicker);
                 setShowAttachmentMenu(false);
               }}
@@ -1383,7 +1783,10 @@ const Chatting = ({ selectedUser, onBack }) => {
               <FiSmile size={20} />
             </button>
             {showEmojiPicker && (
-              <div className="fixed sm:absolute bottom-16 left-2 right-2 sm:left-0 sm:right-auto z-50 max-w-[340px] shadow-2xl rounded-2xl overflow-hidden border border-white/15">
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="fixed sm:absolute bottom-16 left-2 right-2 sm:left-0 sm:right-auto z-50 max-w-[340px] shadow-2xl rounded-2xl overflow-hidden border border-white/15"
+              >
                 <EmojiPicker
                   onEmojiClick={handleEmojiClick}
                   theme="auto"
@@ -1400,6 +1803,7 @@ const Chatting = ({ selectedUser, onBack }) => {
               type="file"
               ref={fileInputRef}
               className="hidden"
+              multiple
               accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.zip,.txt"
               onChange={handleFileChange}
             />
@@ -1407,6 +1811,7 @@ const Chatting = ({ selectedUser, onBack }) => {
               type="file"
               ref={documentInputRef}
               className="hidden"
+              multiple
               accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip,.rar,.csv"
               onChange={handleFileChange}
             />
@@ -1414,6 +1819,7 @@ const Chatting = ({ selectedUser, onBack }) => {
               type="file"
               ref={photoVideoInputRef}
               className="hidden"
+              multiple
               accept="image/*,video/*"
               onChange={handleFileChange}
             />
@@ -1429,43 +1835,51 @@ const Chatting = ({ selectedUser, onBack }) => {
               type="file"
               ref={audioInputRef}
               className="hidden"
+              multiple
               accept="audio/*"
               onChange={handleFileChange}
             />
 
             <button
+              ref={attachmentButtonRef}
               type="button"
-              onClick={() => {
+              onClick={(e) => {
+                e.stopPropagation();
                 setShowAttachmentMenu((prev) => !prev);
                 setShowEmojiPicker(false);
               }}
-              className={`p-2.5 rounded-xl transition-all cursor-pointer ${
+              className={`w-11 h-11 rounded-2xl flex items-center justify-center transition-all cursor-pointer shrink-0 shadow-md ${
                 showAttachmentMenu
-                  ? "bg-gradient-to-tr from-cyan-500 to-blue-600 text-white shadow-md shadow-cyan-500/20"
-                  : "text-slate-400 hover:text-white hover:bg-white/[0.08]"
+                  ? "bg-[#00a3ff] text-white shadow-cyan-500/40 ring-2 ring-cyan-400/50 scale-105"
+                  : "bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 text-white shadow-blue-500/25 active:scale-95"
               }`}
               title="Attach File"
             >
-              <FiPaperclip size={20} />
+              <FiPaperclip size={20} className={showAttachmentMenu ? "rotate-45 transition-transform" : "transition-transform"} />
             </button>
 
             {/* Popup Menu */}
             {showAttachmentMenu && (
-              <div className="absolute bottom-12 left-0 z-50 w-52 py-2 glass-panel rounded-2xl shadow-2xl border border-white/15 flex flex-col gap-0.5 animate-in fade-in zoom-in-95 duration-150">
+              <div
+                ref={attachmentMenuRef}
+                onClick={(e) => e.stopPropagation()}
+                className="absolute bottom-full mb-3 left-0 z-50 w-56 py-2.5 px-1.5 bg-[#0b101c]/95 backdrop-blur-2xl rounded-2xl shadow-2xl border border-white/10 flex flex-col gap-0.5 animate-in fade-in slide-in-from-bottom-2 zoom-in-95 duration-200 select-none"
+              >
                 {attachmentOptions.map((opt) => (
                   <button
                     key={opt.id}
                     type="button"
-                    onClick={() => {
+                    onClick={(e) => {
+                      e.stopPropagation();
                       setShowAttachmentMenu(false);
                       opt.action();
                     }}
-                    className="flex items-center gap-3.5 px-4 py-2 hover:bg-white/[0.08] text-left transition-colors cursor-pointer group"
+                    className="w-full flex items-center gap-3.5 px-3 py-2 rounded-xl hover:bg-white/[0.08] active:bg-white/[0.12] transition-colors cursor-pointer group text-left"
                   >
-                    <span className="w-5 h-5 flex items-center justify-center shrink-0 transition-transform group-hover:scale-110">
+                    <span className="w-6 h-6 flex items-center justify-center shrink-0 transition-transform group-hover:scale-110">
                       {opt.icon}
                     </span>
-                    <span className="text-[14px] font-medium text-slate-200 group-hover:text-white">
+                    <span className="text-[14px] font-medium text-slate-100 group-hover:text-white transition-colors">
                       {opt.label}
                     </span>
                   </button>
@@ -1492,7 +1906,7 @@ const Chatting = ({ selectedUser, onBack }) => {
           </div>
 
           {/* Send / Mic */}
-          {content.trim() || recordedAudio || selectedFile ? (
+          {content.trim() || recordedAudio || selectedFile || selectedFiles.length > 0 ? (
             <button
               type="button"
               onClick={handleSend}
@@ -1529,7 +1943,7 @@ const Chatting = ({ selectedUser, onBack }) => {
       {/* ── Click outside to close emoji / attachment menu ─────────────────── */}
       {(showEmojiPicker || showAttachmentMenu) && (
         <div
-          className="fixed inset-0 z-40"
+          className="fixed inset-0 z-30"
           onClick={() => {
             setShowEmojiPicker(false);
             setShowAttachmentMenu(false);
@@ -1564,6 +1978,45 @@ const Chatting = ({ selectedUser, onBack }) => {
         onClose={() => setShowEventModal(false)}
         onSendEvent={handleSendCustomMessage}
       />
+      <StickerModal
+        isOpen={showStickerModal}
+        onClose={() => setShowStickerModal(false)}
+        onSendSticker={handleSendCustomMessage}
+        onUploadSticker={async (file) => {
+          try {
+            setIsUploading(true);
+            const att = await uploadAttachment(file);
+            await sendMessage("", chatId, [att]);
+            playNotificationSound("send");
+            scrollToBottom();
+          } catch (err) {
+            toast.error("Failed to send sticker");
+          } finally {
+            setIsUploading(false);
+          }
+        }}
+      />
+      <CameraModal
+        isOpen={showCameraModal}
+        onClose={() => setShowCameraModal(false)}
+        onCapturePhoto={handleDirectSendFile}
+        onFallbackPicker={() => cameraInputRef.current?.click()}
+      />
+      <AudioModal
+        isOpen={showAudioModal}
+        onClose={() => setShowAudioModal(false)}
+        onSendAudio={handleDirectSendFile}
+        onUploadAudioFile={handleDirectSendFile}
+      />
+
+      {/* Media Viewer Modal */}
+      {selectedMediaUrl && (
+        <MediaViewerModal
+          mediaList={allMedia}
+          initialIndex={allMedia.findIndex((m) => m.url === selectedMediaUrl)}
+          onClose={() => setSelectedMediaUrl(null)}
+        />
+      )}
 
       {/* Media Viewer Modal */}
       {selectedMediaUrl && (

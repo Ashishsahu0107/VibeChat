@@ -118,33 +118,53 @@ const Login = () => {
   return (
     <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4 py-8 relative z-10 font-sans">
       {/* =====================================================================
-          EXACT FIGMA SCREEN 5: LOGIN (Clean White Mobile Card)
+          FUTURISTIC GLASSMORPHISM CARD: LOGIN
           ===================================================================== */}
       <motion.div
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full max-w-[390px] rounded-[32px] bg-white border border-purple-100 shadow-[0_25px_70px_rgba(109,40,217,0.22)] p-7 sm:p-8 relative overflow-hidden text-gray-900"
+        className="w-full max-w-[420px] rounded-[32px] glass-card p-7 sm:p-9 relative overflow-hidden text-slate-100 border border-white/15 shadow-[0_30px_90px_rgba(0,0,0,0.7),0_0_50px_rgba(124,58,237,0.18)]"
       >
+        {/* Ambient Corner Refraction Glows */}
+        <div className="absolute -top-24 -right-24 w-48 h-48 bg-gradient-to-br from-cyan-500/18 to-purple-600/18 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-24 -left-24 w-48 h-48 bg-gradient-to-tr from-blue-600/18 to-cyan-500/18 rounded-full blur-3xl pointer-events-none" />
+
         {/* Header: ChatApp Logo + Welcome Back + Subtitle */}
-        <div className="text-center mb-6">
-          <ChatAppLogo size={52} className="mb-3.5" />
-          <h2 className="text-2xl font-bold text-gray-900 tracking-tight">
+        <div className="text-center mb-6 relative z-10">
+          <div className="inline-flex items-center justify-center rounded-2xl bg-gradient-to-tr from-[#2563EB] via-[#7C3AED] to-[#06B6D4] text-white shadow-lg shadow-purple-600/35 border border-white/25 mx-auto mb-3.5 w-[54px] h-[54px]">
+            <svg
+              width={28}
+              height={28}
+              viewBox="0 0 24 24"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                d="M12 3C6.477 3 2 6.918 2 11.75C2 14.156 3.12 16.326 4.965 17.868C4.52 19.467 3.53 20.843 3.495 20.892C3.33 21.121 3.376 21.439 3.6 21.611C3.722 21.706 3.869 21.75 4.015 21.75C4.12 21.75 4.225 21.724 4.321 21.671C6.273 20.605 7.828 19.866 8.529 19.504C9.627 19.824 10.792 20 12 20C17.523 20 22 16.082 22 11.75C22 6.918 17.523 3 12 3Z"
+                fill="currentColor"
+              />
+              <circle cx="8" cy="11.75" r="1.5" fill="#FFFFFF" />
+              <circle cx="12" cy="11.75" r="1.5" fill="#FFFFFF" />
+              <circle cx="16" cy="11.75" r="1.5" fill="#FFFFFF" />
+            </svg>
+          </div>
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
             Welcome Back 👋
           </h2>
-          <p className="text-xs sm:text-sm font-medium text-gray-500 mt-0.5">
-            Login to your account
+          <p className="text-xs sm:text-sm font-medium text-slate-300/80 mt-1">
+            Login to your VibeChat account
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-3.5">
+        <form onSubmit={handleSubmit} className="space-y-4 relative z-10">
           {/* Email or Phone */}
-          <div className="flex items-center gap-3 px-4 py-3.5 rounded-2xl bg-[#F9FAFB] border border-gray-200 text-gray-900 transition-all focus-within:border-[#7C3AED] focus-within:ring-2 focus-within:ring-[#7C3AED]/20 focus-within:bg-white">
-            <FiMail className="text-gray-400 shrink-0" size={18} />
+          <div className="flex items-center gap-3 px-4 py-3.5 rounded-2xl bg-white/[0.04] border border-white/12 text-white transition-all focus-within:border-cyan-400 focus-within:ring-2 focus-within:ring-cyan-500/20 focus-within:bg-white/[0.07] backdrop-blur-md shadow-inner">
+            <FiMail className="text-slate-400 shrink-0" size={18} />
             <input
               type="email"
               name="email"
-              className="grow bg-transparent text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none"
+              className="grow bg-transparent text-sm text-white placeholder:text-slate-400/80 focus:outline-none"
               placeholder="Email or Phone"
               value={formData.email}
               onChange={handleChange}
@@ -153,12 +173,12 @@ const Login = () => {
           </div>
 
           {/* Password */}
-          <div className="flex items-center gap-3 px-4 py-3.5 rounded-2xl bg-[#F9FAFB] border border-gray-200 text-gray-900 transition-all focus-within:border-[#7C3AED] focus-within:ring-2 focus-within:ring-[#7C3AED]/20 focus-within:bg-white">
-            <FiLock className="text-gray-400 shrink-0" size={18} />
+          <div className="flex items-center gap-3 px-4 py-3.5 rounded-2xl bg-white/[0.04] border border-white/12 text-white transition-all focus-within:border-cyan-400 focus-within:ring-2 focus-within:ring-cyan-500/20 focus-within:bg-white/[0.07] backdrop-blur-md shadow-inner">
+            <FiLock className="text-slate-400 shrink-0" size={18} />
             <input
               type={showPassword ? "text" : "password"}
               name="password"
-              className="grow bg-transparent text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none"
+              className="grow bg-transparent text-sm text-white placeholder:text-slate-400/80 focus:outline-none"
               placeholder="Password"
               value={formData.password}
               onChange={handleChange}
@@ -167,7 +187,7 @@ const Login = () => {
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="text-gray-400 hover:text-gray-700 transition-colors focus:outline-none cursor-pointer"
+              className="text-slate-400 hover:text-white transition-colors focus:outline-none cursor-pointer"
             >
               {showPassword ? <FiEyeOff size={16} /> : <FiEye size={16} />}
             </button>
@@ -178,17 +198,17 @@ const Login = () => {
             <button
               type="button"
               onClick={() => setShowForgotPassword(true)}
-              className="text-xs text-[#6D28D9] hover:text-[#5B21B6] transition-colors font-semibold cursor-pointer"
+              className="text-xs text-cyan-300 hover:text-cyan-200 transition-colors font-semibold cursor-pointer"
             >
               Forgot Password?
             </button>
           </div>
 
-          {/* Solid Purple Pill Button: Login */}
+          {/* Glowing Gradient Pill Button: Login */}
           <button
             type="submit"
             disabled={loading}
-            className="w-full mt-2 py-3.5 rounded-full font-bold text-white bg-[#6D28D9] hover:bg-[#5B21B6] shadow-lg shadow-purple-600/30 transition-all duration-200 active:scale-[0.98] flex items-center justify-center cursor-pointer disabled:opacity-50 text-sm sm:text-base"
+            className="btn-glow w-full mt-2 py-3.5 rounded-full font-bold text-white shadow-lg transition-all duration-200 active:scale-[0.98] flex items-center justify-center cursor-pointer disabled:opacity-50 text-sm sm:text-base"
           >
             {loading ? (
               <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -199,11 +219,11 @@ const Login = () => {
         </form>
 
         {/* Divider: or continue with */}
-        <div className="relative my-5 flex items-center justify-center">
+        <div className="relative my-5 flex items-center justify-center z-10">
           <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-gray-200" />
+            <div className="w-full border-t border-white/10" />
           </div>
-          <span className="relative bg-white px-3 text-xs text-gray-400 font-medium">
+          <span className="relative bg-[#0c1224]/90 px-3 py-0.5 text-xs text-slate-400 font-medium rounded-full border border-white/10 backdrop-blur-md">
             or continue with
           </span>
         </div>
@@ -212,7 +232,7 @@ const Login = () => {
         <button
           type="button"
           onClick={GoogleLogin}
-          className="w-full py-3 px-4 rounded-full bg-[#F9FAFB] border border-gray-200 hover:bg-gray-100/70 hover:border-gray-300 text-xs sm:text-sm font-semibold text-gray-700 flex items-center justify-center gap-2.5 transition-all duration-200 cursor-pointer active:scale-[0.98] shadow-xs"
+          className="btn-glass w-full py-3 px-4 rounded-full flex items-center justify-center gap-2.5 text-xs sm:text-sm font-semibold text-slate-200 hover:text-white transition-all duration-200 cursor-pointer active:scale-[0.98] relative z-10"
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -240,11 +260,11 @@ const Login = () => {
         </button>
 
         {/* Footer: Don't have an account? Sign Up */}
-        <p className="text-center text-xs sm:text-sm text-gray-500 mt-5">
+        <p className="text-center text-xs sm:text-sm text-slate-400 mt-6 relative z-10">
           Don't have an account?{" "}
           <Link
             to="/register"
-            className="text-[#6D28D9] hover:text-[#5B21B6] font-bold transition-colors"
+            className="text-cyan-300 hover:text-cyan-200 font-bold transition-colors"
           >
             Sign Up
           </Link>

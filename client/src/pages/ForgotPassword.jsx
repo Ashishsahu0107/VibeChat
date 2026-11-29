@@ -112,40 +112,44 @@ const ForgotPassword = () => {
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full max-w-[390px] rounded-[32px] bg-white border border-purple-100 shadow-[0_25px_70px_rgba(109,40,217,0.22)] p-7 sm:p-8 relative overflow-hidden text-gray-900"
+        className="w-full max-w-[420px] rounded-[32px] glass-card p-7 sm:p-9 relative overflow-hidden text-slate-100 border border-white/15 shadow-[0_30px_90px_rgba(0,0,0,0.7),0_0_50px_rgba(124,58,237,0.18)]"
       >
+        {/* Ambient Corner Refraction Glows */}
+        <div className="absolute -top-24 -right-24 w-48 h-48 bg-gradient-to-br from-cyan-500/18 to-purple-600/18 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-24 -left-24 w-48 h-48 bg-gradient-to-tr from-blue-600/18 to-cyan-500/18 rounded-full blur-3xl pointer-events-none" />
+
         {step === 1 && (
-          <div>
+          <div className="relative z-10">
             <div className="text-center mb-5">
-              <div className="inline-flex items-center justify-center rounded-2xl bg-[#EDE9FE] text-[#7C3AED] border border-purple-200 w-14 h-14 mb-3 shadow-xs">
+              <div className="inline-flex items-center justify-center rounded-2xl bg-gradient-to-tr from-[#2563EB] via-[#7C3AED] to-[#06B6D4] text-white shadow-lg shadow-purple-600/35 border border-white/25 w-14 h-14 mb-3">
                 <FiLock size={24} />
               </div>
-              <h2 className="text-2xl font-bold text-gray-900 tracking-tight">
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
                 Forgot Password
               </h2>
-              <p className="text-xs sm:text-sm text-gray-500 mt-1">
+              <p className="text-xs sm:text-sm text-slate-300/80 mt-1">
                 Enter your registered email to receive a 6-digit verification code.
               </p>
             </div>
 
             {errorMessage && (
-              <div className="bg-rose-50 border border-rose-200 rounded-2xl p-3 mb-4 text-xs text-rose-600 font-medium text-center leading-relaxed">
+              <div className="bg-rose-500/15 border border-rose-400/30 rounded-2xl p-3 mb-4 text-xs text-rose-300 font-medium text-center leading-relaxed backdrop-blur-md">
                 {errorMessage}
               </div>
             )}
 
             <form onSubmit={handleSendOtp} className="space-y-4">
               <div
-                className={`flex items-center gap-3 px-4 py-3.5 rounded-2xl bg-[#F9FAFB] border text-gray-900 transition-all focus-within:border-[#7C3AED] focus-within:ring-2 focus-within:ring-[#7C3AED]/20 focus-within:bg-white ${
+                className={`flex items-center gap-3 px-4 py-3.5 rounded-2xl bg-white/[0.04] border text-white transition-all focus-within:border-cyan-400 focus-within:ring-2 focus-within:ring-cyan-500/20 focus-within:bg-white/[0.07] backdrop-blur-md shadow-inner ${
                   email && !validateEmail(email)
-                    ? "border-rose-500"
-                    : "border-gray-200"
+                    ? "border-rose-500/60"
+                    : "border-white/12"
                 }`}
               >
-                <FiMail className="text-gray-400 shrink-0" size={18} />
+                <FiMail className="text-slate-400 shrink-0" size={18} />
                 <input
                   type="email"
-                  className="grow bg-transparent text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none"
+                  className="grow bg-transparent text-sm text-white placeholder:text-slate-400/80 focus:outline-none"
                   placeholder="Email Address"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -156,7 +160,7 @@ const ForgotPassword = () => {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full mt-2 py-3.5 rounded-full font-bold text-white bg-[#6D28D9] hover:bg-[#5B21B6] shadow-lg shadow-purple-600/30 transition-all duration-200 active:scale-[0.98] flex items-center justify-center cursor-pointer disabled:opacity-50 text-sm sm:text-base"
+                className="btn-glow w-full mt-2 py-3.5 rounded-full font-bold text-white shadow-lg transition-all duration-200 active:scale-[0.98] flex items-center justify-center cursor-pointer disabled:opacity-50 text-sm sm:text-base"
               >
                 {loading ? (
                   <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -168,7 +172,7 @@ const ForgotPassword = () => {
               <div className="text-center pt-2">
                 <Link
                   to="/login"
-                  className="text-xs font-semibold text-gray-500 hover:text-[#6D28D9] transition-colors inline-flex items-center gap-1.5"
+                  className="text-xs font-semibold text-slate-400 hover:text-cyan-300 transition-colors inline-flex items-center gap-1.5"
                 >
                   <FiArrowLeft size={13} /> Back to Login
                 </Link>
@@ -178,40 +182,40 @@ const ForgotPassword = () => {
         )}
 
         {step === 2 && (
-          <div>
+          <div className="relative z-10">
             <button
               onClick={() => setStep(1)}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-500 hover:text-gray-900 mb-3 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-cyan-300 mb-3 transition-colors cursor-pointer"
             >
               <FiArrowLeft size={14} /> Change email
             </button>
 
             <div className="text-center mb-4">
-              <div className="inline-flex items-center justify-center rounded-2xl bg-[#EDE9FE] text-[#7C3AED] border border-purple-200 w-13 h-13 mb-2 shadow-xs">
+              <div className="inline-flex items-center justify-center rounded-2xl bg-cyan-500/15 text-cyan-300 border border-cyan-400/30 w-13 h-13 mb-2 shadow-sm">
                 <FiLock size={22} />
               </div>
-              <h2 className="text-2xl font-bold text-gray-900 tracking-tight">
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
                 Reset Password
               </h2>
-              <p className="text-xs text-gray-500 mt-1">
-                Code sent to <span className="font-semibold text-[#6D28D9]">{email}</span>
+              <p className="text-xs text-slate-300/80 mt-1">
+                Code sent to <span className="font-semibold text-cyan-300">{email}</span>
               </p>
             </div>
 
             {devOtp && (
-              <div className="bg-purple-50 border border-purple-200 rounded-2xl p-2.5 mb-3 flex items-center justify-between text-xs">
+              <div className="bg-cyan-500/15 border border-cyan-400/30 rounded-2xl p-2.5 mb-3 flex items-center justify-between text-xs backdrop-blur-md">
                 <div>
-                  <span className="font-semibold text-purple-700 block text-[11px]">
+                  <span className="font-semibold text-cyan-300 block text-[11px]">
                     Demo Code:
                   </span>
-                  <span className="text-sm font-mono font-bold text-[#6D28D9] tracking-widest">
+                  <span className="text-sm font-mono font-bold text-cyan-200 tracking-widest">
                     {devOtp}
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setOtp(devOtp)}
-                  className="px-2.5 py-1 rounded-lg bg-purple-600 text-white text-xs font-semibold hover:bg-purple-700 transition-colors"
+                  className="px-2.5 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition-colors"
                 >
                   Auto-Fill
                 </button>
@@ -219,45 +223,45 @@ const ForgotPassword = () => {
             )}
 
             <form onSubmit={handleResetPassword} className="space-y-3">
-              <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-[#F9FAFB] border border-gray-200 text-gray-900 focus-within:border-[#7C3AED] focus-within:ring-2 focus-within:ring-[#7C3AED]/20 focus-within:bg-white">
+              <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-white/[0.04] border border-white/12 text-white focus-within:border-cyan-400 focus-within:ring-2 focus-within:ring-cyan-500/20 focus-within:bg-white/[0.07] backdrop-blur-md shadow-inner">
                 <input
                   type="text"
                   maxLength={6}
                   placeholder="6-Digit Code"
                   value={otp}
                   onChange={(e) => setOtp(e.target.value)}
-                  className="w-full bg-transparent text-sm text-gray-900 placeholder:text-gray-400 font-mono tracking-widest text-center focus:outline-none"
+                  className="w-full bg-transparent text-sm text-white placeholder:text-slate-400/80 font-mono tracking-widest text-center focus:outline-none"
                   required
                 />
               </div>
 
-              <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-[#F9FAFB] border border-gray-200 text-gray-900 focus-within:border-[#7C3AED] focus-within:ring-2 focus-within:ring-[#7C3AED]/20 focus-within:bg-white">
-                <FiLock className="text-gray-400 shrink-0" size={17} />
+              <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-white/[0.04] border border-white/12 text-white focus-within:border-cyan-400 focus-within:ring-2 focus-within:ring-cyan-500/20 focus-within:bg-white/[0.07] backdrop-blur-md shadow-inner">
+                <FiLock className="text-slate-400 shrink-0" size={17} />
                 <input
                   type={showPassword ? "text" : "password"}
                   placeholder="New Password (min 6 chars)"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  className="grow bg-transparent text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none"
+                  className="grow bg-transparent text-sm text-white placeholder:text-slate-400/80 focus:outline-none"
                   required
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="text-gray-400 hover:text-gray-700 transition-colors"
+                  className="text-slate-400 hover:text-white transition-colors"
                 >
                   {showPassword ? <FiEyeOff size={15} /> : <FiEye size={15} />}
                 </button>
               </div>
 
-              <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-[#F9FAFB] border border-gray-200 text-gray-900 focus-within:border-[#7C3AED] focus-within:ring-2 focus-within:ring-[#7C3AED]/20 focus-within:bg-white">
-                <FiLock className="text-gray-400 shrink-0" size={17} />
+              <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-white/[0.04] border border-white/12 text-white focus-within:border-cyan-400 focus-within:ring-2 focus-within:ring-cyan-500/20 focus-within:bg-white/[0.07] backdrop-blur-md shadow-inner">
+                <FiLock className="text-slate-400 shrink-0" size={17} />
                 <input
                   type={showPassword ? "text" : "password"}
                   placeholder="Confirm New Password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="grow bg-transparent text-sm text-gray-900 placeholder:text-gray-400 focus:outline-none"
+                  className="grow bg-transparent text-sm text-white placeholder:text-slate-400/80 focus:outline-none"
                   required
                 />
               </div>
@@ -267,7 +271,7 @@ const ForgotPassword = () => {
                   type="button"
                   onClick={handleResendOtp}
                   disabled={resendCooldown > 0 || loading}
-                  className="text-[#6D28D9] hover:underline font-semibold disabled:opacity-50 cursor-pointer"
+                  className="text-cyan-300 hover:text-cyan-200 font-semibold disabled:opacity-50 cursor-pointer transition-colors"
                 >
                   {resendCooldown > 0
                     ? `Resend in ${resendCooldown}s`
@@ -278,7 +282,7 @@ const ForgotPassword = () => {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full mt-2 py-3.5 rounded-full font-bold text-white bg-[#6D28D9] hover:bg-[#5B21B6] shadow-lg shadow-purple-600/30 transition-all duration-200 active:scale-[0.98] flex items-center justify-center cursor-pointer disabled:opacity-50 text-sm sm:text-base"
+                className="btn-glow w-full mt-2 py-3.5 rounded-full font-bold text-white shadow-lg transition-all duration-200 active:scale-[0.98] flex items-center justify-center cursor-pointer disabled:opacity-50 text-sm sm:text-base"
               >
                 {loading ? (
                   <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -291,19 +295,19 @@ const ForgotPassword = () => {
         )}
 
         {step === 3 && (
-          <div className="text-center py-4">
-            <div className="w-16 h-16 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-200 flex items-center justify-center mx-auto mb-4">
+          <div className="text-center py-4 relative z-10">
+            <div className="w-16 h-16 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-400/30 flex items-center justify-center mx-auto mb-4 shadow-lg shadow-emerald-500/20">
               <FiCheckCircle size={32} />
             </div>
-            <h2 className="text-2xl font-bold text-gray-900 mb-2">
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-white mb-2">
               Password Reset!
             </h2>
-            <p className="text-xs sm:text-sm text-gray-500 mb-6">
+            <p className="text-xs sm:text-sm text-slate-300/80 mb-6">
               Your password has been changed successfully. You can now log in with your new credentials.
             </p>
             <button
               onClick={() => navigate("/login")}
-              className="w-full py-3.5 rounded-full font-bold text-white bg-[#6D28D9] hover:bg-[#5B21B6] shadow-lg shadow-purple-600/30 transition-all duration-200 cursor-pointer text-sm sm:text-base"
+              className="btn-glow w-full py-3.5 rounded-full font-bold text-white shadow-lg transition-all duration-200 cursor-pointer text-sm sm:text-base"
             >
               Sign In Now
             </button>

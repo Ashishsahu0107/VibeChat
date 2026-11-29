@@ -27,7 +27,7 @@ export const getUsersForSidebar = async (req, res) => {
       .find({
         _id: { $ne: req.user._id, $nin: blockedIds },
       })
-      .select("-password")
+      .select("fullName email profilePic isOnline about")
       .limit(50)
       .lean();
 
@@ -199,7 +199,7 @@ export const globalSearch = async (req, res) => {
         _id: { $ne: req.user._id },
         $or: [{ fullName: regex }, { email: regex }],
       })
-        .select("-password")
+        .select("fullName email profilePic isOnline about")
         .limit(10)
         .lean(),
       Chat.find({ users: req.user._id }).distinct("_id"),

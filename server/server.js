@@ -48,8 +48,8 @@ app.use(
 );
 
 // ── Standard Middleware ─────────────────────────────────────────────────────
-app.use(express.json({ limit: "15mb" }));
-app.use(express.urlencoded({ extended: true, limit: "15mb" }));
+app.use(express.json({ limit: "2mb" }));
+app.use(express.urlencoded({ extended: true, limit: "2mb" }));
 app.use(cookieParser());
 app.use(
   cors({
@@ -87,6 +87,7 @@ if (process.env.NODE_ENV === "production") {
     express.static(path.join(__dirname, "../client/dist"), {
       maxAge: "1y", // Aggressive caching for hashed assets
       etag: true,
+      immutable: true,
     })
   );
   // Catch-all route for frontend

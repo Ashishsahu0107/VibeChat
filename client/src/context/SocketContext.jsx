@@ -137,7 +137,10 @@ export const SocketProvider = ({ children }) => {
     const isLocalhost =
       typeof window !== "undefined" &&
       (window.location.hostname === "localhost" ||
-        window.location.hostname === "127.0.0.1");
+        window.location.hostname === "127.0.0.1" ||
+        window.location.hostname.startsWith("192.168.") ||
+        window.location.hostname.startsWith("10.") ||
+        window.location.hostname.endsWith(".local"));
 
     const socketUrl = isLocalhost
       ? `http://${window.location.hostname}:4500`
@@ -168,6 +171,10 @@ export const SocketProvider = ({ children }) => {
       setSocketConnected(false);
     });
 
+    newSocket.on("connect_error", () => {
+      setSocketConnected(false);
+    });
+
     newSocket.on("reconnect", () => {
       newSocket.emit("setup", authUser._id);
       setSocketConnected(true);
@@ -190,20 +197,23 @@ export const SocketProvider = ({ children }) => {
         fetchChats,
         updateLatestMessage,
         markAsRead,
+        incrementUnread,
+        chats,
       } = useChatStore.getState();
       const currentUser = useAuthStore.getState().authUser;
+      const targetChatId = newMessage.chatId?._id || newMessage.chatId;
 
-      updateLatestMessage(
-        newMessage.chatId?._id || newMessage.chatId,
-        newMessage,
-      );
+      updateLatestMessage(targetChatId, newMessage);
 
-      if (
-        !selectedChat ||
-        selectedChat._id !== (newMessage.chatId?._id || newMessage.chatId)
-      ) {
-        // Not in this chat — show notification
-        fetchChats();
+      if (!selectedChat || selectedChat._id !== targetChatId) {
+        // Not in this chat — check if chat exists in store
+        const existingChat = (chats || []).find((c) => c._id === targetChatId);
+        if (existingChat) {
+          incrementUnread(targetChatId);
+        } else {
+          // New conversation not yet in list — fetch to populate
+          fetchChats();
+        }
 
         const senderName = newMessage.sender?.fullName || "Someone";
         const msgPreview = newMessage.content?.substring(0, 50) || "Attachment";
@@ -211,7 +221,7 @@ export const SocketProvider = ({ children }) => {
         // Sound
         if (
           currentUser?.settings?.soundEnabled !== false &&
-          newMessage.sender?._id !== currentUser._id
+          newMessage.sender?._id !== currentUser?._id
         ) {
           playNotificationSound("receive");
         }
@@ -230,10 +240,10 @@ export const SocketProvider = ({ children }) => {
       } else {
         // Currently in this chat: add message and mark as read directly without full chat refetch
         addMessage(newMessage);
-        markAsRead(newMessage.chatId?._id || newMessage.chatId);
+        markAsRead(targetChatId);
 
         if (
-          newMessage.sender?._id !== currentUser._id &&
+          newMessage.sender?._id !== currentUser?._id &&
           currentUser?.settings?.soundEnabled !== false
         ) {
           playNotificationSound("receive");
@@ -243,7 +253,7 @@ export const SocketProvider = ({ children }) => {
         newSocket.emit("message-read", {
           messageId: newMessage._id,
           chatId: selectedChat._id,
-          userId: currentUser._id,
+          userId: currentUser?._id,
         });
       }
     });

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import {
   FiSearch, FiPlus, FiUsers, FiX, FiCheck,
   FiBell, FiBellOff, FiArchive, FiTrash2, 
@@ -258,11 +258,11 @@ const NewGroupModal = ({ onClose, onSelectChat }) => {
                       <span className="text-xs font-medium truncate">{u.fullName}</span>
                     </div>
 
-                    {/* Purple checkbox (Figma Screen 23) */}
+                    {/* Blue-Cyan checkbox */}
                     <div
                       className={`w-5 h-5 rounded-md flex items-center justify-center transition-all ${
                         isSelected
-                          ? "bg-[#7C3AED] text-white shadow-xs"
+                          ? "bg-gradient-to-r from-blue-600 to-cyan-500 text-white shadow-xs"
                           : "border border-gray-600 bg-white/[0.04]"
                       }`}
                     >
@@ -274,11 +274,11 @@ const NewGroupModal = ({ onClose, onSelectChat }) => {
             </div>
           </div>
 
-          {/* Create Group Solid Purple Pill Button */}
+          {/* Create Group Glowing Gradient Pill Button */}
           <button
             onClick={handleCreate}
             disabled={creating || !groupName.trim() || selectedUsers.length < 1}
-            className="w-full py-3 rounded-full font-bold text-white bg-[#7C3AED] hover:bg-[#6D28D9] shadow-lg shadow-purple-600/30 transition-all duration-200 active:scale-[0.98] flex items-center justify-center cursor-pointer disabled:opacity-50 text-xs sm:text-sm mt-2"
+            className="btn-glow w-full py-3 rounded-full font-bold text-white shadow-lg transition-all duration-200 active:scale-[0.98] flex items-center justify-center cursor-pointer disabled:opacity-50 text-xs sm:text-sm mt-2"
           >
             {creating ? (
               <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -385,58 +385,62 @@ const RecentChat = ({ selectedUser, onSelectUser }) => {
     fetchChats();
   }, []);
 
-  const filteredChats = chats
-    .filter((chat) => {
-      const chatName = chat.isGroupChat
-        ? chat.groupName
-        : chat.users?.find((u) => String(u._id) !== String(authUser._id))
-            ?.fullName;
-      const matchesSearch = chatName
-        ?.toLowerCase()
-        .includes(search.toLowerCase());
-      const userState = chat.userStates?.find(
-        (s) =>
-          s.userId?.toString() === authUser._id.toString() ||
-          s.userId === authUser._id,
-      );
-      const isArchived = userState?.isArchived;
-
-      if (matchesSearch && (showArchived ? isArchived : !isArchived)) {
-        if (filterTab === "unread") {
-          return (userState?.unreadCount || 0) > 0;
-        }
-        if (filterTab === "groups") {
-          return Boolean(chat.isGroupChat);
-        }
-        if (filterTab === "pinned") {
-          return Boolean(userState?.isPinned);
-        }
-        return true;
-      }
-      return false;
-    })
-    .sort((a, b) => {
-      const getUserState = (chat) =>
-        chat.userStates?.find(
+  const filteredChats = useMemo(() => {
+    return (chats || [])
+      .filter((chat) => {
+        const chatName = chat.isGroupChat
+          ? chat.groupName
+          : chat.users?.find((u) => String(u._id) !== String(authUser?._id))
+              ?.fullName;
+        const matchesSearch = chatName
+          ?.toLowerCase()
+          .includes(search.toLowerCase());
+        const userState = chat.userStates?.find(
           (s) =>
-            s.userId?.toString() === authUser._id.toString() ||
-            s.userId === authUser._id,
+            s.userId?.toString() === authUser?._id?.toString() ||
+            s.userId === authUser?._id,
         );
-      const aState = getUserState(a);
-      const bState = getUserState(b);
-      if (aState?.isPinned && !bState?.isPinned) return -1;
-      if (!aState?.isPinned && bState?.isPinned) return 1;
-      return new Date(b.updatedAt) - new Date(a.updatedAt);
-    });
+        const isArchived = userState?.isArchived;
 
-  const archivedCount = chats.filter((c) => {
-    const s = c.userStates?.find(
-      (s) =>
-        s.userId?.toString() === authUser._id.toString() ||
-        s.userId === authUser._id,
-    );
-    return s?.isArchived;
-  }).length;
+        if (matchesSearch && (showArchived ? isArchived : !isArchived)) {
+          if (filterTab === "unread") {
+            return (userState?.unreadCount || 0) > 0;
+          }
+          if (filterTab === "groups") {
+            return Boolean(chat.isGroupChat);
+          }
+          if (filterTab === "pinned") {
+            return Boolean(userState?.isPinned);
+          }
+          return true;
+        }
+        return false;
+      })
+      .sort((a, b) => {
+        const getUserState = (chat) =>
+          chat.userStates?.find(
+            (s) =>
+              s.userId?.toString() === authUser?._id?.toString() ||
+              s.userId === authUser?._id,
+          );
+        const aState = getUserState(a);
+        const bState = getUserState(b);
+        if (aState?.isPinned && !bState?.isPinned) return -1;
+        if (!aState?.isPinned && bState?.isPinned) return 1;
+        return new Date(b.updatedAt) - new Date(a.updatedAt);
+      });
+  }, [chats, search, showArchived, filterTab, authUser?._id]);
+
+  const archivedCount = useMemo(() => {
+    return (chats || []).filter((c) => {
+      const s = c.userStates?.find(
+        (st) =>
+          st.userId?.toString() === authUser?._id?.toString() ||
+          st.userId === authUser?._id,
+      );
+      return s?.isArchived;
+    }).length;
+  }, [chats, authUser?._id]);
 
   const handleContextMenu = (e, chat) => {
     e.preventDefault();
@@ -482,11 +486,11 @@ const RecentChat = ({ selectedUser, onSelectUser }) => {
   return (
     <div className="flex flex-col h-full w-full select-none">
       {/* Header */}
-      <div className="p-4 border-b border-white/10 shrink-0">
+      <div className="p-4 border-b border-white/[0.08] shrink-0">
         <div className="flex items-center justify-between mb-3.5">
           <div className="flex items-center gap-2">
             <h2 className="text-xl font-bold text-white tracking-tight">Chats</h2>
-            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-purple-500/15 border border-purple-500/25 text-purple-200">
+            <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/25 text-cyan-300">
               {filteredChats.length}
             </span>
           </div>
@@ -500,7 +504,7 @@ const RecentChat = ({ selectedUser, onSelectUser }) => {
             </button>
             <button
               onClick={() => setShowNewChat(true)}
-              className="p-2 rounded-xl bg-gradient-to-tr from-[#7C3AED] to-[#8B5CF6] text-white shadow-md shadow-purple-600/30 border border-purple-400/25 transition-all hover:scale-105 active:scale-95 cursor-pointer"
+              className="p-2 rounded-xl bg-gradient-to-tr from-[#2563EB] via-[#7C3AED] to-[#06B6D4] text-white shadow-md shadow-purple-600/30 border border-white/20 transition-all hover:scale-105 active:scale-95 cursor-pointer"
               title="New Chat"
             >
               <FiPlus size={17} />
@@ -523,7 +527,7 @@ const RecentChat = ({ selectedUser, onSelectUser }) => {
           />
         </div>
 
-        {/* Filter Tabs: All | Unread | Groups | Pinned (Screens 10 & 48) */}
+        {/* Filter Tabs: All | Unread | Groups | Pinned */}
         <div className="flex items-center gap-1.5 mt-3 overflow-x-auto pb-0.5">
           {[
             { id: "all", label: "All" },
@@ -536,8 +540,8 @@ const RecentChat = ({ selectedUser, onSelectUser }) => {
               onClick={() => setFilterTab(tab.id)}
               className={`px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
                 filterTab === tab.id
-                  ? "bg-[#7C3AED] text-white shadow-md shadow-purple-600/35"
-                  : "bg-white/[0.05] hover:bg-white/[0.09] text-slate-300 border border-white/10"
+                  ? "bg-gradient-to-r from-blue-600 via-purple-600 to-cyan-500 text-white shadow-md shadow-purple-600/30 border border-white/20"
+                  : "bg-white/[0.04] hover:bg-white/[0.08] text-slate-300 border border-white/10 backdrop-blur-md"
               }`}
             >
               {tab.label}
