@@ -30,6 +30,10 @@ const pendingUserSchema = new mongoose.Schema(
       type: Date,
       default: Date.now,
     },
+    attempts: {
+      type: Number,
+      default: 0,
+    },
     createdAt: {
       type: Date,
       default: Date.now,

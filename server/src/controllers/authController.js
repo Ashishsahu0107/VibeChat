@@ -10,39 +10,16 @@ import {
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const formatSmtpError = (mailError) => {
+const formatEmailError = (mailError) => {
   if (!mailError)
     return "Failed to send verification email. Please try again later.";
-  const msg = mailError.message || "";
-  if (
-    mailError.code === "EAUTH" ||
-    mailError.responseCode === 535 ||
-    msg.includes("535") ||
-    msg.toLowerCase().includes("authentication failed")
-  ) {
-    return "Brevo SMTP authentication failed (535): Invalid Login or SMTP Key. In Brevo, go to Settings > SMTP & API > SMTP tab and copy your exact 'Login' into BREVO_SMTP_USER and your key into BREVO_SMTP_KEY.";
-  }
-  if (
-    mailError.responseCode === 550 ||
-    msg.includes("550") ||
-    msg.toLowerCase().includes("sender") ||
-    msg.toLowerCase().includes("not verified")
-  ) {
-    return "Brevo rejected sender email. Please ensure your BREVO_SENDER_EMAIL is verified in your Brevo account under Senders & IPs.";
-  }
-  if (
-    mailError.code === "ESOCKET" ||
-    mailError.code === "ETIMEDOUT" ||
-    mailError.code === "ECONNREFUSED"
-  ) {
-    return "Could not connect to Brevo SMTP server (smtp-relay.brevo.com:587). Please check your network connection or firewall.";
-  }
-  return `Failed to send verification email: ${msg}`;
+  const msg = mailError.message || String(mailError);
+  return msg;
 };
 
 /**
  * Step 1: Validate registration info, check for existing user,
- * generate 6-digit OTP, store in PendingUser (5 min TTL), and email via Brevo SMTP.
+ * generate 6-digit OTP, store in PendingUser (5 min TTL), and email via EmailJS.
  */
 export const sendRegisterOtp = async (req, res) => {
   try {
@@ -122,49 +99,24 @@ export const sendRegisterOtp = async (req, res) => {
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
 
-    // 7. Fast email delivery with non-blocking race (max 1.2s wait for instantaneous UI transition)
-    let emailResult = { success: true, simulated: false };
+    // 7. Send email via EmailJS
     try {
-      const emailPromise = sendRegistrationOtpEmail(
-        cleanEmail,
-        otp,
-        cleanName
-      );
-
-      const timeoutPromise = new Promise((resolve) =>
-        setTimeout(() => resolve({ background: true }), 1200)
-      );
-
-      const fastest = await Promise.race([emailPromise, timeoutPromise]);
-      if (fastest.background) {
-        console.log(
-          `⚡ Fast-tracking signup: email sending in background for ${cleanEmail}`
-        );
-        emailResult = { success: true, simulated: false };
-      } else {
-        emailResult = fastest;
-      }
+      await sendRegistrationOtpEmail(cleanEmail, otp, cleanName);
     } catch (mailError) {
-      console.warn("sendRegistrationOtpEmail caught:", mailError.message);
-      emailResult = {
-        success: true,
-        simulated: true,
-        otp,
-        errorMessage: mailError.message,
-      };
+      console.error("sendRegistrationOtpEmail error:", mailError.message);
+      await PendingUser.deleteOne({ email: cleanEmail });
+      return res.status(500).json({
+        error:
+          mailError.message ||
+          "Failed to send verification email. Please check your EmailJS configuration.",
+      });
     }
 
     return res.status(200).json({
-      message: emailResult.ipBlocked
-        ? "Brevo blocked email delivery (525 Unauthorized IP). Authorize your IP in Brevo, or use the verification code shown."
-        : "A 6-digit verification code has been sent to your email.",
+      message: "OTP sent successfully to your email.",
       email: cleanEmail,
       expiresIn: 300, // 5 minutes
       resendCooldown: 60, // 60 seconds
-      devOtp:
-        emailResult.simulated || emailResult.ipBlocked ? otp : undefined,
-      ipBlocked: Boolean(emailResult.ipBlocked),
-      simulated: Boolean(emailResult.simulated),
     });
   } catch (error) {
     console.error("Error in sendRegisterOtp controller:", error.message);
@@ -222,11 +174,30 @@ export const verifyRegisterOtp = async (req, res) => {
       });
     }
 
+    // Rate limiting: Maximum 5 verification attempts allowed per OTP
+    if ((pending.attempts || 0) >= 5) {
+      await PendingUser.deleteOne({ email: cleanEmail });
+      return res.status(429).json({
+        error: "Too many failed attempts. This verification code has been invalidated. Please request a new code.",
+      });
+    }
+
     // 3. Verify OTP against bcrypt hash
     const isOtpValid = await bcrypt.compare(cleanOtp, pending.otp);
     if (!isOtpValid) {
+      const updatedAttempts = (pending.attempts || 0) + 1;
+      await PendingUser.updateOne({ email: cleanEmail }, { $inc: { attempts: 1 } });
+      const remaining = 5 - updatedAttempts;
+
+      if (remaining <= 0) {
+        await PendingUser.deleteOne({ email: cleanEmail });
+        return res.status(429).json({
+          error: "Too many failed attempts. Please request a new verification code.",
+        });
+      }
+
       return res.status(400).json({
-        error: "Invalid verification code. Please check your code and try again.",
+        error: `Invalid verification code. ${remaining} attempt${remaining === 1 ? "" : "s"} remaining.`,
       });
     }
 
@@ -324,56 +295,35 @@ export const resendRegisterOtp = async (req, res) => {
     const salt = await bcrypt.genSalt(10);
     const hashedOtp = await bcrypt.hash(newOtp, salt);
 
-    // 5. Update pending record and refresh 5-minute expiry + TTL
+    // 5. Update pending record, reset attempts counter, and refresh 5-minute expiry + TTL
     pending.otp = hashedOtp;
+    pending.attempts = 0;
     pending.otpExpiresAt = new Date(Date.now() + 5 * 60 * 1000);
     pending.lastOtpSentAt = new Date();
     pending.createdAt = new Date(); // Reset 5-minute MongoDB TTL
     await pending.save();
 
-    // 6. Send new OTP email with fast timeout and non-blocking background fallback
-    let emailResult = { success: true, simulated: false };
+    // 6. Send new OTP email via EmailJS
     try {
-      const emailPromise = sendRegistrationOtpEmail(
+      await sendRegistrationOtpEmail(
         cleanEmail,
         newOtp,
         pending.fullName
       );
-
-      const timeoutPromise = new Promise((resolve) =>
-        setTimeout(() => resolve({ background: true }), 1200)
-      );
-
-      const fastest = await Promise.race([emailPromise, timeoutPromise]);
-      if (fastest.background) {
-        console.log(
-          `⚡ Fast-tracking resend: email sending in background for ${cleanEmail}`
-        );
-        emailResult = { success: true, simulated: false };
-      } else {
-        emailResult = fastest;
-      }
     } catch (mailError) {
-      console.warn("resendRegisterOtp email dispatch error:", mailError.message);
-      emailResult = {
-        success: true,
-        simulated: true,
-        otp: newOtp,
-        errorMessage: mailError.message,
-      };
+      console.error("resendRegisterOtp email error:", mailError.message);
+      return res.status(500).json({
+        error:
+          mailError.message ||
+          "Failed to resend verification email. Please check your EmailJS configuration.",
+      });
     }
 
     return res.status(200).json({
-      message: emailResult.ipBlocked
-        ? "Brevo blocked email delivery (525 Unauthorized IP). Authorize your IP in Brevo, or use the verification code shown."
-        : "A new verification code has been sent to your email.",
+      message: "OTP sent successfully to your email.",
       email: cleanEmail,
       expiresIn: 300,
       resendCooldown: 60,
-      devOtp:
-        emailResult.simulated || emailResult.ipBlocked ? newOtp : undefined,
-      ipBlocked: Boolean(emailResult.ipBlocked),
-      simulated: Boolean(emailResult.simulated),
     });
   } catch (error) {
     console.error("Error in resendRegisterOtp controller:", error.message);
@@ -557,12 +507,11 @@ export const forgotPassword = async (req, res) => {
     user.resetPasswordExpires = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
     await user.save();
 
-    const emailResult = await sendResetPasswordEmail(user.email, otp);
+    await sendResetPasswordEmail(user.email, otp);
 
     res.status(200).json({
-      message: "Password reset OTP has been sent!",
+      message: "Password reset OTP has been sent to your email.",
       email: user.email,
-      devOtp: emailResult.simulated ? otp : undefined,
     });
   } catch (error) {
     console.error("Error in forgotPassword controller:", error.message);

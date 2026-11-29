@@ -20,7 +20,6 @@ const ForgotPasswordModal = ({ isOpen, onClose, initialEmail = "" }) => {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [devOtp, setDevOtp] = useState(null);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [errorMessage, setErrorMessage] = useState("");
 
@@ -32,7 +31,6 @@ const ForgotPasswordModal = ({ isOpen, onClose, initialEmail = "" }) => {
       setOtp("");
       setNewPassword("");
       setConfirmPassword("");
-      setDevOtp(null);
       setErrorMessage("");
     }
   }, [isOpen, initialEmail]);
@@ -79,10 +77,7 @@ const ForgotPasswordModal = ({ isOpen, onClose, initialEmail = "" }) => {
       const res = await api.post("/auth/forgot-password", {
         email: email.trim().toLowerCase(),
       });
-      toast.success(res.data.message || "Verification code sent!");
-      if (res.data.devOtp) {
-        setDevOtp(res.data.devOtp);
-      }
+      toast.success("OTP sent successfully to your email.");
       setResendCooldown(60);
       setStep(2);
     } catch (error) {
@@ -101,13 +96,10 @@ const ForgotPasswordModal = ({ isOpen, onClose, initialEmail = "" }) => {
     if (resendCooldown > 0 || loading) return;
     setLoading(true);
     try {
-      const res = await api.post("/auth/forgot-password", {
+      await api.post("/auth/forgot-password", {
         email: email.trim().toLowerCase(),
       });
-      toast.success("New verification code sent!");
-      if (res.data.devOtp) {
-        setDevOtp(res.data.devOtp);
-      }
+      toast.success("OTP sent successfully to your email.");
       setResendCooldown(60);
     } catch (error) {
       toast.error(error.response?.data?.error || "Failed to resend code");
@@ -263,27 +255,6 @@ const ForgotPasswordModal = ({ isOpen, onClose, initialEmail = "" }) => {
                 <span className="font-semibold text-[#6D28D9]">{email}</span>
               </p>
             </div>
-
-            {/* Dev Mode OTP Banner (if simulated) */}
-            {devOtp && (
-              <div className="bg-purple-50 border border-purple-200 rounded-2xl p-2.5 mb-3 flex items-center justify-between text-xs">
-                <div>
-                  <span className="font-semibold text-purple-700 block text-[11px]">
-                    Demo Code:
-                  </span>
-                  <span className="text-sm font-mono tracking-widest font-bold text-[#6D28D9]">
-                    {devOtp}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setOtp(devOtp)}
-                  className="px-2.5 py-1 rounded-lg bg-purple-600 text-white text-xs font-semibold hover:bg-purple-700 transition-colors"
-                >
-                  Auto-Fill
-                </button>
-              </div>
-            )}
 
             <form onSubmit={handleResetPassword} className="space-y-3">
               {/* 6-Digit OTP */}

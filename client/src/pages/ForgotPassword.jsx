@@ -20,7 +20,6 @@ const ForgotPassword = () => {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [devOtp, setDevOtp] = useState(null);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [errorMessage, setErrorMessage] = useState("");
   const navigate = useNavigate();
@@ -48,8 +47,7 @@ const ForgotPassword = () => {
       const res = await api.post("/auth/forgot-password", {
         email: email.trim().toLowerCase(),
       });
-      toast.success(res.data.message || "Verification code sent!");
-      if (res.data.devOtp) setDevOtp(res.data.devOtp);
+      toast.success("OTP sent successfully to your email.");
       setResendCooldown(60);
       setStep(2);
     } catch (error) {
@@ -67,11 +65,10 @@ const ForgotPassword = () => {
     if (resendCooldown > 0 || loading) return;
     setLoading(true);
     try {
-      const res = await api.post("/auth/forgot-password", {
+      await api.post("/auth/forgot-password", {
         email: email.trim().toLowerCase(),
       });
-      toast.success("New verification code sent!");
-      if (res.data.devOtp) setDevOtp(res.data.devOtp);
+      toast.success("OTP sent successfully to your email.");
       setResendCooldown(60);
     } catch (error) {
       toast.error(error.response?.data?.error || "Failed to resend code");
@@ -201,26 +198,6 @@ const ForgotPassword = () => {
                 Code sent to <span className="font-semibold text-cyan-300">{email}</span>
               </p>
             </div>
-
-            {devOtp && (
-              <div className="bg-cyan-500/15 border border-cyan-400/30 rounded-2xl p-2.5 mb-3 flex items-center justify-between text-xs backdrop-blur-md">
-                <div>
-                  <span className="font-semibold text-cyan-300 block text-[11px]">
-                    Demo Code:
-                  </span>
-                  <span className="text-sm font-mono font-bold text-cyan-200 tracking-widest">
-                    {devOtp}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setOtp(devOtp)}
-                  className="px-2.5 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition-colors"
-                >
-                  Auto-Fill
-                </button>
-              </div>
-            )}
 
             <form onSubmit={handleResetPassword} className="space-y-3">
               <div className="flex items-center gap-3 px-4 py-3 rounded-2xl bg-white/[0.04] border border-white/12 text-white focus-within:border-cyan-400 focus-within:ring-2 focus-within:ring-cyan-500/20 focus-within:bg-white/[0.07] backdrop-blur-md shadow-inner">

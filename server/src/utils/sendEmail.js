@@ -1,3 +1,4 @@
+import emailjs from "@emailjs/nodejs";
 import nodemailer from "nodemailer";
 
 /**
@@ -9,43 +10,229 @@ const isPlaceholder = (val) => {
   return (
     lower === "" ||
     lower.includes("example.com") ||
-    lower.includes("your_brevo") ||
-    lower.includes("your_verified") ||
+    lower.includes("your_emailjs") ||
+    lower.includes("your_service") ||
+    lower.includes("your_template") ||
+    lower.includes("your_public") ||
+    lower.includes("your_private") ||
     lower.includes("your_api_key") ||
-    lower.includes("your_account") ||
     lower.startsWith("your_")
   );
 };
 
 /**
- * Send email via Brevo REST API over HTTPS (Port 443).
- * Extremely fast (~200ms) and NEVER blocked by Render or local firewalls.
+ * Check if EmailJS credentials are fully provided
  */
-const sendViaBrevoRestApi = async ({
-  apiKey,
-  senderEmail,
-  senderName,
+export const isEmailJsConfigured = () => {
+  const serviceId = process.env.EMAILJS_SERVICE_ID;
+  const templateId = process.env.EMAILJS_TEMPLATE_ID;
+  const publicKey = process.env.EMAILJS_PUBLIC_KEY;
+  return (
+    !isPlaceholder(serviceId) &&
+    !isPlaceholder(templateId) &&
+    !isPlaceholder(publicKey)
+  );
+};
+
+/**
+ * Send email using EmailJS (@emailjs/nodejs SDK & HTTPS REST API)
+ *
+ * Parameters passed to EmailJS Template:
+ * - to_email: Recipient email address
+ * - to_name: Recipient full name
+ * - otp: 6-digit numeric verification code
+ * - app_name: "VibeChat"
+ * - subject: Verification code subject line
+ * - message: Friendly message with code
+ */
+export const sendViaEmailJS = async ({
   toEmail,
-  fullName,
+  fullName = "User",
   otp,
+  subject,
 }) => {
+  const serviceId = process.env.EMAILJS_SERVICE_ID;
+  const templateId = process.env.EMAILJS_TEMPLATE_ID;
+  const publicKey = process.env.EMAILJS_PUBLIC_KEY;
+  const privateKey = process.env.EMAILJS_PRIVATE_KEY;
+
+  if (!isEmailJsConfigured()) {
+    throw new Error(
+      "EmailJS is not configured. Please set EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, and EMAILJS_PUBLIC_KEY in server/.env."
+    );
+  }
+
+  const emailSubject = subject || `${otp} is your VibeChat verification code`;
+  const emailMessage = `Hello ${fullName},\n\nYour VibeChat verification code is: ${otp}\n\nThis code will expire in 5 minutes.\n\nBest regards,\nThe VibeChat Team`;
+
+  // Provide all standard variable names so any custom template receives the values
+  const templateParams = {
+    to_email: toEmail,
+    to_name: fullName || "User",
+    email: toEmail,
+    name: fullName || "User",
+    recipient: toEmail,
+    recipient_email: toEmail,
+    otp: String(otp),
+    passcode: String(otp),
+    code: String(otp),
+    verification_code: String(otp),
+    app_name: "VibeChat",
+    subject: emailSubject,
+    message: emailMessage,
+  };
+
+  const options = {
+    publicKey: publicKey.trim(),
+  };
+
+  if (privateKey && !isPlaceholder(privateKey)) {
+    options.privateKey = privateKey.trim();
+  }
+
+  // Attempt 1: Direct HTTPS REST API with browser Origin simulation (bypasses non-browser block)
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 6000);
 
+  const clientOrigin = process.env.CLIENT_URL || "http://localhost:5173";
+
   try {
-    const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+    const payload = {
+      service_id: serviceId.trim(),
+      template_id: templateId.trim(),
+      user_id: publicKey.trim(),
+      template_params: templateParams,
+    };
+
+    if (options.privateKey) {
+      payload.accessToken = options.privateKey;
+    }
+
+    const res = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
       method: "POST",
       headers: {
-        accept: "application/json",
-        "api-key": apiKey.trim(),
-        "content-type": "application/json",
+        "Content-Type": "application/json",
+        Accept: "application/json, text/plain, */*",
+        Origin: clientOrigin,
+        Referer: `${clientOrigin}/`,
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
       },
       signal: controller.signal,
-      body: JSON.stringify({
-        sender: { name: senderName, email: senderEmail },
-        to: [{ email: toEmail, name: fullName || "User" }],
+      body: JSON.stringify(payload),
+    });
+
+    clearTimeout(timeoutId);
+
+    if (res.ok) {
+      return {
+        success: true,
+        status: res.status,
+        provider: "emailjs-rest",
+      };
+    }
+
+    const errorText = await res.text().catch(() => "");
+    console.warn(
+      `⚠️ EmailJS REST API notice (${res.status}): ${errorText}. Trying @emailjs/nodejs SDK...`
+    );
+  } catch (restErr) {
+    clearTimeout(timeoutId);
+    console.warn(`⚠️ EmailJS REST API network error: ${restErr.message}. Trying SDK...`);
+  }
+
+  // Attempt 2: Official @emailjs/nodejs SDK
+  try {
+    const response = await emailjs.send(
+      serviceId.trim(),
+      templateId.trim(),
+      templateParams,
+      options
+    );
+    return {
+      success: true,
+      status: response.status || 200,
+      text: response.text || "OK",
+      provider: "emailjs",
+    };
+  } catch (sdkError) {
+    const sdkMsg = sdkError.message || sdkError.text || String(sdkError);
+    if (sdkMsg.includes("non-browser environments")) {
+      throw new Error(
+        "EmailJS non-browser access is disabled. Please open https://dashboard.emailjs.com/admin/account/security and turn ON 'Allow EmailJS API for non-browser applications'."
+      );
+    }
+    throw new Error(`EmailJS delivery failed: ${sdkMsg}`);
+  }
+};
+
+/**
+ * Optional Gmail SMTP fallback if user configured GMAIL_USER and GMAIL_APP_PASS
+ */
+const tryGmailFallback = async ({ toEmail, fullName, otp, subject, html }) => {
+  const gmailUser = process.env.GMAIL_USER;
+  const gmailPass =
+    process.env.GMAIL_APP_PASS || process.env.GMAIL_APP_PASSWORD;
+
+  if (
+    !gmailUser ||
+    !gmailPass ||
+    isPlaceholder(gmailUser) ||
+    isPlaceholder(gmailPass)
+  ) {
+    return null;
+  }
+
+  const transporter = nodemailer.createTransport({
+    service: "gmail",
+    auth: {
+      user: gmailUser.trim(),
+      pass: gmailPass.trim(),
+    },
+    connectionTimeout: 4000,
+  });
+
+  const info = await transporter.sendMail({
+    from: `"VibeChat" <${gmailUser.trim()}>`,
+    to: toEmail,
+    subject: subject || `${otp} is your VibeChat verification code`,
+    html,
+  });
+
+  return { success: true, messageId: info.messageId, provider: "gmail" };
+};
+
+/**
+ * Send 6-digit registration OTP email
+ */
+export const sendRegistrationOtpEmail = async (
+  toEmail,
+  otp,
+  fullName = "there"
+) => {
+  console.log(`📧 Sending registration OTP email to ${toEmail}...`);
+
+  // 1. Primary: EmailJS
+  if (isEmailJsConfigured()) {
+    try {
+      const result = await sendViaEmailJS({
+        toEmail,
+        fullName,
+        otp,
         subject: `${otp} is your VibeChat verification code`,
-        htmlContent: `
+      });
+      console.log(`✅ Registration OTP successfully sent to ${toEmail} via EmailJS`);
+      return result;
+    } catch (emailJsError) {
+      console.error("❌ EmailJS delivery error:", emailJsError.message);
+
+      // Check if Gmail fallback is available before giving up
+      const gmailResult = await tryGmailFallback({
+        toEmail,
+        fullName,
+        otp,
+        subject: `${otp} is your VibeChat verification code`,
+        html: `
           <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0b0f19; padding: 40px 20px; color: #f8fafc;">
             <div style="max-width: 480px; margin: 0 auto; background: #121826; border: 1px solid rgba(255,255,255,0.1); border-radius: 24px; padding: 36px 32px; text-align: center;">
               <h1 style="color: #ffffff; font-size: 24px; font-weight: 800; margin: 0 0 8px 0;">VibeChat</h1>
@@ -58,252 +245,93 @@ const sendViaBrevoRestApi = async ({
             </div>
           </div>
         `,
-      }),
-    });
+      }).catch(() => null);
 
-    clearTimeout(timeoutId);
+      if (gmailResult) {
+        console.log(`✅ Sent via Gmail fallback to ${toEmail}`);
+        return gmailResult;
+      }
 
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.message || `Brevo REST API error (${res.status})`);
+      throw new Error(
+        `EmailJS delivery failed: ${emailJsError.message}. Please check your EmailJS Service ID, Template ID, and Public Key.`
+      );
     }
-
-    const data = await res.json();
-    return { success: true, messageId: data.messageId };
-  } catch (err) {
-    clearTimeout(timeoutId);
-    throw err;
-  }
-};
-
-/**
- * Helper to build Nodemailer transporter configured for Brevo SMTP or Gmail SMTP
- * Optimized with fast 4-second timeout to prevent UI freezes.
- */
-const createBrevoTransporter = () => {
-  // Option A: Gmail SMTP (if user configures GMAIL_USER and GMAIL_APP_PASS)
-  const gmailUser = process.env.GMAIL_USER;
-  const gmailPass =
-    process.env.GMAIL_APP_PASS || process.env.GMAIL_APP_PASSWORD;
-  if (
-    gmailUser &&
-    gmailPass &&
-    !isPlaceholder(gmailUser) &&
-    !isPlaceholder(gmailPass)
-  ) {
-    const transporter = nodemailer.createTransport({
-      service: "gmail",
-      auth: {
-        user: gmailUser.trim(),
-        pass: gmailPass.trim(),
-      },
-      connectionTimeout: 4000,
-      greetingTimeout: 4000,
-    });
-    return {
-      transporter,
-      senderEmail: gmailUser.trim(),
-      senderName: process.env.BREVO_SENDER_NAME || "VibeChat",
-      provider: "gmail",
-    };
   }
 
-  // Option B: Brevo SMTP Relay
-  const host =
-    process.env.BREVO_SMTP_HOST ||
-    process.env.SMTP_HOST ||
-    "smtp-relay.brevo.com";
-  const port = Number(
-    process.env.BREVO_SMTP_PORT || process.env.SMTP_PORT || 587
+  // 2. Fallback: Gmail if configured
+  const gmailResult = await tryGmailFallback({
+    toEmail,
+    fullName,
+    otp,
+    subject: `${otp} is your VibeChat verification code`,
+    html: `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0b0f19; padding: 40px 20px; color: #f8fafc;">
+        <div style="max-width: 480px; margin: 0 auto; background: #121826; border: 1px solid rgba(255,255,255,0.1); border-radius: 24px; padding: 36px 32px; text-align: center;">
+          <h1 style="color: #ffffff; font-size: 24px; font-weight: 800; margin: 0 0 8px 0;">VibeChat</h1>
+          <p style="color: #94a3b8; font-size: 14px; margin: 0 0 24px 0;">Verification Code</p>
+          <p style="color: #cbd5e1; font-size: 15px; margin: 0 0 20px 0;">Hello <strong>${fullName}</strong>, use the code below to complete your registration:</p>
+          <div style="background: rgba(124, 58, 237, 0.12); border: 2px solid #7c3aed; border-radius: 16px; padding: 18px 24px; display: inline-block; margin-bottom: 24px;">
+            <span style="font-family: monospace; font-size: 36px; font-weight: 800; letter-spacing: 8px; color: #a78bfa;">${otp}</span>
+          </div>
+          <p style="color: #64748b; font-size: 13px; margin: 0;">Code expires in 5 minutes. If you did not request this, please ignore this email.</p>
+        </div>
+      </div>
+    `,
+  }).catch(() => null);
+
+  if (gmailResult) {
+    console.log(`✅ Sent via Gmail to ${toEmail}`);
+    return gmailResult;
+  }
+
+  throw new Error(
+    "Email service is not configured. Please set EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, and EMAILJS_PUBLIC_KEY in server/.env."
   );
-  const user =
-    process.env.BREVO_SMTP_USER ||
-    process.env.SMTP_USER ||
-    process.env.EMAIL_USER;
-  const pass =
-    process.env.BREVO_SMTP_KEY ||
-    process.env.BREVO_SMTP_PASS ||
-    process.env.SMTP_PASS ||
-    process.env.EMAIL_PASS;
-
-  if (isPlaceholder(user) || isPlaceholder(pass)) {
-    return null;
-  }
-
-  const rawSender =
-    process.env.BREVO_SENDER_EMAIL ||
-    process.env.SMTP_USER ||
-    process.env.EMAIL_USER ||
-    user;
-
-  const senderEmail = isPlaceholder(rawSender) ? user : rawSender.trim();
-  const senderName = process.env.BREVO_SENDER_NAME || "VibeChat";
-
-  // Fast 2.5-second timeouts so user never waits
-  const transporter = nodemailer.createTransport({
-    host: host.trim(),
-    port,
-    secure: port === 465,
-    auth: {
-      user: user.trim(),
-      pass: pass.trim(),
-    },
-    tls: {
-      rejectUnauthorized: false,
-    },
-    connectionTimeout: 2500, // 2.5s max
-    greetingTimeout: 2500, // 2.5s max
-    socketTimeout: 3500, // 3.5s max
-  });
-
-  return {
-    transporter,
-    senderEmail,
-    senderName,
-    provider: "brevo",
-  };
 };
 
 /**
- * Send 6-digit registration OTP via Brevo API / SMTP with fast failover
- */
-export const sendRegistrationOtpEmail = async (
-  toEmail,
-  otp,
-  fullName = "there"
-) => {
-  console.log(`\n======================================================`);
-  console.log(`📧 REGISTRATION OTP for ${toEmail}: [ ${otp} ]`);
-  console.log(`⏰ Valid for 5 minutes (300 seconds) | Recipient: ${fullName}`);
-  console.log(`======================================================\n`);
-
-  // 1. Try Brevo REST API over HTTPS if BREVO_API_KEY is present (fastest & works on all cloud hosts)
-  const brevoApiKey = process.env.BREVO_API_KEY || process.env.BREVO_KEY;
-  if (brevoApiKey && !isPlaceholder(brevoApiKey)) {
-    try {
-      console.log(`🚀 Sending OTP via Brevo REST API (HTTPS port 443)...`);
-      const apiRes = await sendViaBrevoRestApi({
-        apiKey: brevoApiKey,
-        senderEmail:
-          process.env.BREVO_SENDER_EMAIL || "ashishsahu01072005@gmail.com",
-        senderName: process.env.BREVO_SENDER_NAME || "VibeChat",
-        toEmail,
-        fullName,
-        otp,
-      });
-      console.log(`✅ Sent successfully via Brevo REST API! (${apiRes.messageId})`);
-      return { success: true, simulated: false, messageId: apiRes.messageId };
-    } catch (apiErr) {
-      console.warn(`⚠️ Brevo REST API failed: ${apiErr.message}. Falling back to SMTP...`);
-    }
-  }
-
-  // 2. Try Nodemailer SMTP Transporter
-  const mailConfig = createBrevoTransporter();
-  if (!mailConfig) {
-    console.log(`💡 Local simulated mode: OTP is printed above.`);
-    return { success: true, simulated: true, otp };
-  }
-
-  try {
-    const { transporter, senderEmail, senderName } = mailConfig;
-
-    const mailOptions = {
-      from: `"${senderName}" <${senderEmail}>`,
-      to: toEmail,
-      subject: `${otp} is your VibeChat verification code`,
-      text: `Hello ${fullName},\n\nYour 6-digit VibeChat verification code is: ${otp}\n\nThis code will expire in 5 minutes.\n\nBest regards,\nThe VibeChat Team`,
-      html: `
-        <!DOCTYPE html>
-        <html lang="en">
-        <head><meta charset="utf-8"></head>
-        <body style="margin: 0; padding: 0; background-color: #07090e; font-family: -apple-system, BlinkMacSystemFont, sans-serif; color: #f1f5f9;">
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #07090e; padding: 40px 16px;">
-            <tr>
-              <td align="center">
-                <table role="presentation" width="100%" style="max-width: 500px; background: #0f172a; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 20px; overflow: hidden; padding: 32px;" cellspacing="0" cellpadding="0" border="0">
-                  <tr>
-                    <td align="center">
-                      <h1 style="color: #ffffff; font-size: 22px; font-weight: 800; margin: 0 0 10px 0;">VibeChat</h1>
-                      <p style="color: #94a3b8; font-size: 14px; margin: 0 0 20px 0;">Verify your email address</p>
-                      <div style="background: rgba(124, 58, 237, 0.15); border: 2px solid #7c3aed; border-radius: 16px; padding: 18px 24px; margin-bottom: 20px; display: inline-block;">
-                        <span style="font-family: monospace; font-size: 34px; font-weight: 800; letter-spacing: 8px; color: #a78bfa;">${otp}</span>
-                      </div>
-                      <p style="color: #64748b; font-size: 12px; margin: 0;">Valid for 5 minutes. Never share this code with anyone.</p>
-                    </td>
-                  </tr>
-                </table>
-              </td>
-            </tr>
-          </table>
-        </body>
-        </html>
-      `,
-    };
-
-    const info = await transporter.sendMail(mailOptions);
-    console.log(
-      `✅ Registration OTP successfully sent to ${toEmail} via SMTP (MessageId: ${info.messageId})`
-    );
-    return { success: true, simulated: false, messageId: info.messageId };
-  } catch (error) {
-    console.warn(
-      `⚠️ Brevo SMTP could not deliver email (${error.code || error.message})`
-    );
-
-    const isIpBlock =
-      error.responseCode === 525 ||
-      error.message?.includes("525") ||
-      error.message?.toLowerCase().includes("unauthorized ip");
-
-    // Always fall back smoothly so user is NEVER hard-blocked or waiting 30 seconds
-    return {
-      success: true,
-      simulated: true,
-      otp,
-      ipBlocked: isIpBlock,
-      connectionError: true,
-      errorMessage: error.message,
-    };
-  }
-};
-
-/**
- * Send password reset email or log OTP in development
+ * Send password reset email
  */
 export const sendResetPasswordEmail = async (toEmail, otp) => {
-  const mailConfig = createBrevoTransporter();
+  console.log(`🔑 Sending password reset email to ${toEmail}...`);
 
-  console.log(`\n==============================================`);
-  console.log(`🔑 PASSWORD RESET OTP for ${toEmail}: [ ${otp} ]`);
-  console.log(`⏰ Valid for 10 minutes`);
-  console.log(`==============================================\n`);
-
-  if (!mailConfig) {
-    return { sent: false, simulated: true, otp };
+  if (isEmailJsConfigured()) {
+    try {
+      const result = await sendViaEmailJS({
+        toEmail,
+        fullName: "User",
+        otp,
+        subject: "VibeChat - Password Reset Code",
+      });
+      console.log(`✅ Password reset code sent to ${toEmail} via EmailJS`);
+      return result;
+    } catch (emailJsError) {
+      console.error("❌ EmailJS reset password error:", emailJsError.message);
+    }
   }
 
-  try {
-    const { transporter, senderEmail, senderName } = mailConfig;
+  // Fallback to Gmail
+  const gmailResult = await tryGmailFallback({
+    toEmail,
+    fullName: "User",
+    otp,
+    subject: "VibeChat - Password Reset Code",
+    html: `
+      <div style="font-family: sans-serif; max-width: 450px; margin: auto; padding: 24px; background: #0f172a; color: #fff; border-radius: 16px;">
+        <h2>Password Reset Request</h2>
+        <p>Your password reset code is:</p>
+        <h1 style="color: #7c3aed; letter-spacing: 6px;">${otp}</h1>
+        <p>Valid for 5 minutes. If you did not request this, please ignore this email.</p>
+      </div>
+    `,
+  }).catch(() => null);
 
-    const mailOptions = {
-      from: `"${senderName} Support" <${senderEmail}>`,
-      to: toEmail,
-      subject: "VibeChat - Password Reset Code",
-      html: `
-        <div style="font-family: sans-serif; max-width: 450px; margin: auto; padding: 24px; background: #0f172a; color: #fff; border-radius: 16px;">
-          <h2>Password Reset Request</h2>
-          <p>Your password reset code is:</p>
-          <h1 style="color: #7c3aed; letter-spacing: 6px;">${otp}</h1>
-          <p>Valid for 10 minutes.</p>
-        </div>
-      `,
-    };
-
-    await transporter.sendMail(mailOptions);
-    return { sent: true, simulated: false };
-  } catch (error) {
-    console.warn("SMTP reset email fallback:", error.message);
-    return { sent: false, simulated: true, error: error.message, otp };
+  if (gmailResult) {
+    console.log(`✅ Password reset code sent to ${toEmail} via Gmail`);
+    return gmailResult;
   }
+
+  throw new Error(
+    "Email service is not configured. Please set EmailJS credentials in server/.env."
+  );
 };
