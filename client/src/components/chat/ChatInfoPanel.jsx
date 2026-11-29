@@ -1,6 +1,7 @@
 import React, { useState, useRef } from "react";
 import {
-  FiX,
+  FiClock,
+  FiDownload,
   FiCamera,
   FiEdit2,
   FiCheck,
