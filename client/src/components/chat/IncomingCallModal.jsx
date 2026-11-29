@@ -13,6 +13,7 @@ const IncomingCallModal = () => {
     callerSignal,
     isVideoCall,
     clearCall,
+    stopRingtone,
     socket,
   } = useSocket();
   const { authUser } = useAuthStore();
@@ -21,15 +22,18 @@ const IncomingCallModal = () => {
   if (!receivingCall || !authUser) return null;
 
   const handleAccept = () => {
+    stopRingtone?.();
     setCallAccepted(true);
   };
 
   const handleReject = () => {
-    socket?.emit("end-call", { to: callerId });
+    stopRingtone?.();
+    socket?.emit("call-rejected", { to: callerId, reason: "declined" });
     clearCall();
   };
 
   const handleEndCall = () => {
+    stopRingtone?.();
     socket?.emit("end-call", { to: callerId });
     setCallAccepted(false);
     clearCall();

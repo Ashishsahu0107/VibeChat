@@ -7,6 +7,8 @@ import Chat from "../model/chat.model.js";
 let io;
 // Map: userId -> Set of socketIds (supports multi-tab, multi-device)
 const userSocketMap = new Map();
+// Map: userId -> { peerId, isVideoCall, chatId, startTime } (tracks active calls)
+const activeCalls = new Map();
 
 export const initSocket = (server) => {
   io = new Server(server, {
@@ -243,38 +245,82 @@ export const initSocket = (server) => {
 
     // ── WebRTC Call Signaling ────────────────────────────────────────────────
     socket.on("call-user", ({ userToCall, signalData, from, name, isVideoCall, chatId }) => {
-      if (userToCall) {
-        io.to(String(userToCall)).emit("call-incoming", {
-          signal: signalData,
-          from,
-          name,
-          isVideoCall,
-          chatId,
+      if (!userToCall) return;
+      const targetUid = String(userToCall);
+      const callerUid = String(from || socket.userId);
+
+      // 1. Check if receiver is online
+      const receiverSockets = userSocketMap.get(targetUid);
+      if (!receiverSockets || receiverSockets.size === 0) {
+        socket.emit("call-rejected", {
+          to: targetUid,
+          reason: "offline",
+          message: "User is currently offline",
         });
+        return;
       }
+
+      // 2. Check if receiver is already in a call
+      if (activeCalls.has(targetUid)) {
+        socket.emit("call-busy", {
+          to: targetUid,
+          message: "User is busy on another call",
+        });
+        return;
+      }
+
+      // 3. Register active call pair
+      activeCalls.set(callerUid, { peerId: targetUid, isVideoCall, chatId, startTime: new Date() });
+      activeCalls.set(targetUid, { peerId: callerUid, isVideoCall, chatId, startTime: new Date() });
+
+      // 4. Relay incoming call event to receiver's sockets
+      io.to(targetUid).emit("call-incoming", {
+        signal: signalData,
+        from: callerUid,
+        name: name || "User",
+        isVideoCall: Boolean(isVideoCall),
+        chatId,
+      });
     });
 
     socket.on("answer-call", (data) => {
       if (data?.to) {
-        io.to(String(data.to)).emit("call-accepted", data.signal);
+        const targetUid = String(data.to);
+        io.to(targetUid).emit("call-accepted", data.signal);
       }
     });
 
     socket.on("ice-candidate", (data) => {
-      if (data?.to) {
+      if (data?.to && data?.candidate) {
         io.to(String(data.to)).emit("ice-candidate", data.candidate);
       }
     });
 
-    socket.on("end-call", ({ to, chatId }) => {
-      if (to) {
-        io.to(String(to)).emit("call-ended", { chatId });
+    socket.on("end-call", ({ to, chatId, duration }) => {
+      const myUid = String(socket.userId || "");
+      const peerUid = to ? String(to) : activeCalls.get(myUid)?.peerId;
+
+      activeCalls.delete(myUid);
+      if (peerUid) {
+        activeCalls.delete(peerUid);
+        io.to(peerUid).emit("call-ended", { chatId, duration });
       }
     });
 
-    socket.on("call-rejected", ({ to }) => {
+    socket.on("call-rejected", ({ to, reason }) => {
+      const myUid = String(socket.userId || "");
+      const peerUid = to ? String(to) : activeCalls.get(myUid)?.peerId;
+
+      activeCalls.delete(myUid);
+      if (peerUid) {
+        activeCalls.delete(peerUid);
+        io.to(peerUid).emit("call-rejected", { reason: reason || "declined" });
+      }
+    });
+
+    socket.on("call-busy", ({ to }) => {
       if (to) {
-        io.to(String(to)).emit("call-rejected");
+        io.to(String(to)).emit("call-busy", { message: "User is busy on another call" });
       }
     });
 
@@ -284,6 +330,16 @@ export const initSocket = (server) => {
       if (uid && userSocketMap.has(uid)) {
         const userSockets = userSocketMap.get(uid);
         userSockets.delete(socket.id);
+
+        // If in an active call, notify peer that call disconnected
+        if (activeCalls.has(uid)) {
+          const callInfo = activeCalls.get(uid);
+          if (callInfo?.peerId) {
+            io.to(callInfo.peerId).emit("call-ended", { reason: "disconnected" });
+            activeCalls.delete(callInfo.peerId);
+          }
+          activeCalls.delete(uid);
+        }
 
         if (userSockets.size === 0) {
           userSocketMap.delete(uid);

@@ -18,6 +18,96 @@ export const useSocket = () => useContext(SocketContext);
 
 let sharedAudioCtx = null;
 let lastSoundPlayTime = 0;
+let ringtoneInterval = null;
+let ringbackInterval = null;
+
+export const startRingtone = () => {
+  stopRingtone();
+  const playPulse = () => {
+    try {
+      if (!sharedAudioCtx) {
+        sharedAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (sharedAudioCtx.state === "suspended") {
+        sharedAudioCtx.resume();
+      }
+
+      const osc1 = sharedAudioCtx.createOscillator();
+      const osc2 = sharedAudioCtx.createOscillator();
+      const gain = sharedAudioCtx.createGain();
+
+      osc1.type = "sine";
+      osc2.type = "sine";
+      osc1.frequency.setValueAtTime(440, sharedAudioCtx.currentTime);
+      osc2.frequency.setValueAtTime(480, sharedAudioCtx.currentTime);
+
+      gain.gain.setValueAtTime(0.2, sharedAudioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, sharedAudioCtx.currentTime + 1.2);
+
+      osc1.connect(gain);
+      osc2.connect(gain);
+      gain.connect(sharedAudioCtx.destination);
+
+      osc1.start(sharedAudioCtx.currentTime);
+      osc2.start(sharedAudioCtx.currentTime);
+      osc1.stop(sharedAudioCtx.currentTime + 1.2);
+      osc2.stop(sharedAudioCtx.currentTime + 1.2);
+    } catch (_) {}
+  };
+  playPulse();
+  ringtoneInterval = setInterval(playPulse, 2500);
+};
+
+export const stopRingtone = () => {
+  if (ringtoneInterval) {
+    clearInterval(ringtoneInterval);
+    ringtoneInterval = null;
+  }
+};
+
+export const startRingback = () => {
+  stopRingback();
+  const playTone = () => {
+    try {
+      if (!sharedAudioCtx) {
+        sharedAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (sharedAudioCtx.state === "suspended") {
+        sharedAudioCtx.resume();
+      }
+
+      const osc1 = sharedAudioCtx.createOscillator();
+      const osc2 = sharedAudioCtx.createOscillator();
+      const gain = sharedAudioCtx.createGain();
+
+      osc1.type = "sine";
+      osc2.type = "sine";
+      osc1.frequency.setValueAtTime(400, sharedAudioCtx.currentTime);
+      osc2.frequency.setValueAtTime(450, sharedAudioCtx.currentTime);
+
+      gain.gain.setValueAtTime(0.12, sharedAudioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, sharedAudioCtx.currentTime + 1.5);
+
+      osc1.connect(gain);
+      osc2.connect(gain);
+      gain.connect(sharedAudioCtx.destination);
+
+      osc1.start(sharedAudioCtx.currentTime);
+      osc2.start(sharedAudioCtx.currentTime);
+      osc1.stop(sharedAudioCtx.currentTime + 1.5);
+      osc2.stop(sharedAudioCtx.currentTime + 1.5);
+    } catch (_) {}
+  };
+  playTone();
+  ringbackInterval = setInterval(playTone, 3000);
+};
+
+export const stopRingback = () => {
+  if (ringbackInterval) {
+    clearInterval(ringbackInterval);
+    ringbackInterval = null;
+  }
+};
 
 export const playNotificationSound = (type = "receive") => {
   try {
@@ -375,30 +465,53 @@ export const SocketProvider = ({ children }) => {
       useStatusStore.getState().fetchStatuses();
     });
 
-    // ── Calls ───────────────────────────────────────────────────────────────
+    // ── WebRTC Calls ────────────────────────────────────────────────────────
     newSocket.on("call-incoming", (data) => {
+      // If already in an active call or receiving a call, report busy
+      if (receivingCall) {
+        newSocket.emit("call-busy", { to: data.from });
+        return;
+      }
       setReceivingCall(true);
       setCallerSignal(data.signal);
       setCallerId(data.from);
       setCallerName(data.name);
-      setIsVideoCall(data.isVideoCall);
+      setIsVideoCall(Boolean(data.isVideoCall));
       setCallChatId(data.chatId);
       setIncomingIceCandidates([]);
-      playNotificationSound();
+      startRingtone();
+    });
+
+    newSocket.on("call-ended", () => {
+      stopRingtone();
+      stopRingback();
+      clearCall();
+    });
+
+    newSocket.on("call-rejected", () => {
+      stopRingtone();
+      stopRingback();
+      clearCall();
     });
 
     newSocket.on("ice-candidate", (candidate) => {
-      setIncomingIceCandidates((prev) => [...prev, candidate]);
+      if (candidate) {
+        setIncomingIceCandidates((prev) => [...prev, candidate]);
+      }
     });
 
     return () => {
       window.removeEventListener("online", handleOnline);
+      stopRingtone();
+      stopRingback();
       newSocket.disconnect();
       socketRef.current = null;
     };
   }, [authUser?._id]);
 
   const clearCall = () => {
+    stopRingtone();
+    stopRingback();
     setReceivingCall(false);
     setCallerSignal(null);
     setCallerId("");
@@ -422,6 +535,10 @@ export const SocketProvider = ({ children }) => {
         isVideoCall,
         callChatId,
         clearCall,
+        startRingtone,
+        stopRingtone,
+        startRingback,
+        stopRingback,
         playNotificationSound,
         incomingIceCandidates,
       }}

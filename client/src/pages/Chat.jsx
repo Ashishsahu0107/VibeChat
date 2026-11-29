@@ -205,7 +205,7 @@ const Chat = () => {
         </div>
       )}
 
-      <IncomingCallModal />
+
       {showSearchModal && (
         <GlobalSearchModal 
           onClose={() => setShowSearchModal(false)}
