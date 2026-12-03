@@ -14,6 +14,8 @@ import chatRouter from "./src/routes/chatRouter.js";
 import statusRouter from "./src/routes/statusRouter.js";
 import http from "http";
 import { initSocket } from "./src/socket/socket.js";
+import mongoose from "mongoose";
+import { isAllowedOrigin } from "./src/config/cors.js";
 
 dotenv.config();
 import "./src/cron/cleanup.js";
@@ -58,21 +60,23 @@ app.use(cookieParser());
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (!origin) return callback(null, true);
-      const allowedOrigins = (process.env.FRONTEND_URLS || process.env.FRONTEND_URL || "")
-        .split(",")
-        .map((value) => value.trim())
-        .filter(Boolean);
-      if (process.env.NODE_ENV !== "production" || allowedOrigins.includes(origin)) {
-        return callback(null, true);
-      }
-      return callback(new Error("Origin not allowed by CORS"));
+      if (isAllowedOrigin(origin)) return callback(null, true);
+      return callback(Object.assign(new Error("Origin not allowed by CORS"), { statusCode: 403 }));
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
   })
 );
+
+app.use("/api", (req, res, next) => {
+  if (mongoose.connection.readyState !== 1) {
+    return res.status(503).json({
+      error: "Database is temporarily unavailable. Please try again.",
+    });
+  }
+  next();
+});
 
 // Security headers
 app.use((req, res, next) => {

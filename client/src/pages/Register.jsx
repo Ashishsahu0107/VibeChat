@@ -104,8 +104,15 @@ const Register = () => {
       return;
     }
 
-    if (password.length < 6) {
-      toast.error("Password must be at least 6 characters");
+    if (
+      password.length < 8 ||
+      !/[a-z]/.test(password) ||
+      !/[A-Z]/.test(password) ||
+      !/\d/.test(password)
+    ) {
+      toast.error(
+        "Password must be at least 8 characters and include uppercase, lowercase, and a number",
+      );
       return;
     }
 

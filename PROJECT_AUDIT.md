@@ -12,6 +12,17 @@ The security and quality fixes listed in this report have been applied. Final va
 - Frontend lint: **0 errors, 9 dependency warnings**
 - Postman collection: **42 requests validated**
 
+## API Verification Status
+
+- `GET /` — 200, API health response verified.
+- `POST /api/auth/send-register-otp` — 200 success and EmailJS delivery verified locally.
+- `POST /api/auth/login` — 400 response for invalid credentials; 200 for valid credentials.
+- `GET /api/auth/check` — 401 when no bearer token or JWT cookie is present.
+- `GET /api/chats` — 401 when no bearer token or JWT cookie is present.
+- `POST /api/public/contact` — 201 for a valid contact submission.
+- Malformed JSON requests — 400 with a clear parser error.
+- Protected route families require JWT bearer or HTTP-only JWT cookie authentication.
+
 ## 1. Executive Summary
 
 VibeChat builds successfully, but the current project has one critical authentication weakness, several high-impact authorization gaps, and substantial frontend lint debt. The most urgent work is to remove the unauthenticated Socket.IO fallback, enforce chat membership on message and chat-state operations, restrict CORS, and add server-side input validation.

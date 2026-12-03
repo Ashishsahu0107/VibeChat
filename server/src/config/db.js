@@ -1,4 +1,13 @@
 import mongoose from "mongoose";
+import dns from "node:dns";
+
+if (process.env.MONGODB_DNS_MODE !== "system") {
+  try {
+    dns.setServers(["1.1.1.1", "8.8.8.8", "8.8.4.4"]);
+  } catch (error) {
+    console.warn("Could not configure MongoDB DNS resolvers:", error.message);
+  }
+}
 
 const connectDB = async (retryCount = 0) => {
   try {

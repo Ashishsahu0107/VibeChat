@@ -2,6 +2,7 @@ import crypto from "crypto";
 import User from "../model/user.model.js";
 import PendingUser from "../model/pendingUser.model.js";
 import bcrypt from "bcryptjs";
+import mongoose from "mongoose";
 import generateToken from "../utils/generateToken.js";
 import {
   sendResetPasswordEmail,
@@ -15,6 +16,8 @@ const isStrongPassword = (password) =>
   /[a-z]/.test(password) &&
   /[A-Z]/.test(password) &&
   /\d/.test(password);
+
+const isDatabaseUnavailable = () => mongoose.connection.readyState !== 1;
 
 const formatEmailError = (mailError) => {
   if (!mailError)
@@ -103,7 +106,7 @@ export const sendRegisterOtp = async (req, res) => {
         lastOtpSentAt: new Date(),
         createdAt: new Date(), // Reset TTL timestamp
       },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
+      { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
     );
 
     // 7. Send email via EmailJS
@@ -112,10 +115,9 @@ export const sendRegisterOtp = async (req, res) => {
     } catch (mailError) {
       console.error("sendRegistrationOtpEmail error:", mailError.message);
       await PendingUser.deleteOne({ email: cleanEmail });
-      return res.status(500).json({
+      return res.status(502).json({
         error:
-          mailError.message ||
-          "Failed to send verification email. Please check your EmailJS configuration.",
+          "Failed to send verification email. Please check email service configuration and try again.",
       });
     }
 
@@ -127,7 +129,11 @@ export const sendRegisterOtp = async (req, res) => {
     });
   } catch (error) {
     console.error("Error in sendRegisterOtp controller:", error.message);
-    res.status(500).json({ error: "Internal Server Error" });
+    res.status(isDatabaseUnavailable() ? 503 : 500).json({
+      error: isDatabaseUnavailable()
+        ? "Database temporarily unavailable. Please try again."
+        : "Internal Server Error",
+    });
   }
 };
 
@@ -318,10 +324,8 @@ export const resendRegisterOtp = async (req, res) => {
       );
     } catch (mailError) {
       console.error("resendRegisterOtp email error:", mailError.message);
-      return res.status(500).json({
-        error:
-          mailError.message ||
-          "Failed to resend verification email. Please check your EmailJS configuration.",
+      return res.status(502).json({
+        error: "Failed to resend verification email. Please try again.",
       });
     }
 
@@ -385,7 +389,11 @@ export const login = async (req, res) => {
     });
   } catch (error) {
     console.error("Error in Login controller", error.message);
-    res.status(500).json({ error: "Internal Server Error" });
+    res.status(isDatabaseUnavailable() ? 503 : 500).json({
+      error: isDatabaseUnavailable()
+        ? "Database temporarily unavailable. Please try again."
+        : "Invalid credentials",
+    });
   }
 };
 
@@ -517,7 +525,17 @@ export const forgotPassword = async (req, res) => {
     user.resetPasswordAttempts = 0;
     await user.save();
 
-    await sendResetPasswordEmail(user.email, otp);
+    try {
+      await sendResetPasswordEmail(user.email, otp);
+    } catch (mailError) {
+      console.error("Error sending password reset email:", mailError.message);
+      user.resetPasswordOtp = null;
+      user.resetPasswordExpires = null;
+      await user.save();
+      return res.status(502).json({
+        error: "Failed to send password reset email. Please try again.",
+      });
+    }
 
     res.status(200).json({
       message: "Password reset OTP has been sent to your email.",
@@ -525,7 +543,11 @@ export const forgotPassword = async (req, res) => {
     });
   } catch (error) {
     console.error("Error in forgotPassword controller:", error.message);
-    res.status(500).json({ error: "Internal Server Error" });
+    res.status(isDatabaseUnavailable() ? 503 : 500).json({
+      error: isDatabaseUnavailable()
+        ? "Database temporarily unavailable. Please try again."
+        : "Internal Server Error",
+    });
   }
 };
 
@@ -541,8 +563,10 @@ export const resetPassword = async (req, res) => {
 
     email = typeof email === "string" ? email.trim().toLowerCase() : "";
     if (!isStrongPassword(newPassword)) {
-      return res
-        .status(400)
+      return res.status(400).json({
+        error:
+          "Password must be at least 8 characters and include uppercase, lowercase, and a number",
+      });
     }
 
     const cleanEmail = email.trim();
@@ -603,6 +627,7 @@ export const resetPassword = async (req, res) => {
     user.password = await bcrypt.hash(newPassword, salt);
     user.resetPasswordOtp = null;
     user.resetPasswordExpires = null;
+    user.resetPasswordAttempts = 0;
     await user.save();
 
     res.status(200).json({
@@ -610,6 +635,10 @@ export const resetPassword = async (req, res) => {
     });
   } catch (error) {
     console.error("Error in resetPassword controller:", error.message);
-    res.status(500).json({ error: "Internal Server Error" });
+    res.status(isDatabaseUnavailable() ? 503 : 500).json({
+      error: isDatabaseUnavailable()
+        ? "Database temporarily unavailable. Please try again."
+        : "Internal Server Error",
+    });
   }
 };
