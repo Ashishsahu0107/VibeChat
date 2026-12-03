@@ -44,7 +44,7 @@ const ForgotPassword = () => {
 
     setLoading(true);
     try {
-      const res = await api.post("/auth/forgot-password", {
+      await api.post("/auth/forgot-password", {
         email: email.trim().toLowerCase(),
       });
       toast.success("OTP sent successfully to your email.");

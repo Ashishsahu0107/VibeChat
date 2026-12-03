@@ -42,6 +42,23 @@ export const getUsersForSidebar = async (req, res) => {
 export const updateProfile = async (req, res) => {
   try {
     const { fullName, phone, about, settings } = req.body;
+    if (fullName !== undefined && (typeof fullName !== "string" || fullName.trim().length < 2 || fullName.length > 100)) {
+      return res.status(400).json({ error: "Full name must be between 2 and 100 characters" });
+    }
+    if (phone !== undefined && (typeof phone !== "string" || phone.length > 30)) {
+      return res.status(400).json({ error: "Phone number is invalid" });
+    }
+    if (about !== undefined && (typeof about !== "string" || about.length > 500)) {
+      return res.status(400).json({ error: "About text must not exceed 500 characters" });
+    }
+    if (settings?.theme !== undefined && !["light", "dark"].includes(settings.theme)) {
+      return res.status(400).json({ error: "Invalid theme" });
+    }
+    for (const key of ["notifications", "readReceipts", "lastSeenVisible"]) {
+      if (settings?.[key] !== undefined && typeof settings[key] !== "boolean") {
+        return res.status(400).json({ error: `Invalid ${key} setting` });
+      }
+    }
 
     let updateFields = {};
     if (fullName !== undefined) updateFields.fullName = fullName;
@@ -81,10 +98,16 @@ export const changePassword = async (req, res) => {
     if (!currentPassword || !newPassword) {
       return res.status(400).json({ error: "Both passwords required" });
     }
-    if (newPassword.length < 6) {
+    if (
+      typeof newPassword !== "string" ||
+      newPassword.length < 8 ||
+      !/[a-z]/.test(newPassword) ||
+      !/[A-Z]/.test(newPassword) ||
+      !/\d/.test(newPassword)
+    ) {
       return res
         .status(400)
-        .json({ error: "Password must be at least 6 characters" });
+        .json({ error: "Password must be at least 8 characters and include uppercase, lowercase, and a number" });
     }
 
     const user = await User.findById(req.user._id);
@@ -109,6 +132,9 @@ export const uploadProfileImage = async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ error: "No image file provided" });
+    }
+    if (!req.file.mimetype?.startsWith("image/")) {
+      return res.status(400).json({ error: "Only image files are allowed" });
     }
 
     if (req.file.size > 10 * 1024 * 1024) {
@@ -147,6 +173,8 @@ export const blockUser = async (req, res) => {
     if (userId === req.user._id.toString()) {
       return res.status(400).json({ error: "Cannot block yourself" });
     }
+    const target = await User.findById(userId).select("_id").lean();
+    if (!target) return res.status(404).json({ error: "User not found" });
 
     const user = await User.findByIdAndUpdate(
       req.user._id,
@@ -191,7 +219,9 @@ export const globalSearch = async (req, res) => {
       return res.status(400).json({ error: "Query required" });
     }
 
-    const regex = { $regex: q, $options: "i" };
+    const cleanQuery = q.trim().slice(0, 100);
+    const escapedQuery = cleanQuery.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const regex = { $regex: escapedQuery, $options: "i" };
 
     // Run user search and chat ID lookup in parallel
     const [users, userChatIds] = await Promise.all([

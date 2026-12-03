@@ -1,15 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import { useState } from 'react';
 import RecentChat from '../components/chat/RecentChat';
 import Chatting from '../components/chat/Chatting';
 import ContactsList from '../components/chat/sidebar/ContactsList';
 import CallsList from '../components/chat/sidebar/CallsList';
 import SettingsView from '../components/chat/sidebar/SettingsView';
 import StatusList from '../components/chat/sidebar/StatusList';
-import { FiMessageSquare, FiPhone, FiUsers, FiSettings, FiSearch, FiCircle } from 'react-icons/fi';
+import { FiMessageSquare, FiPhone, FiUsers, FiSettings, FiCircle } from 'react-icons/fi';
 import useChatStore from '../store/useChatStore';
 import useAuthStore from '../store/useAuthStore';
 import { useSocket } from '../context/SocketContext';
-import IncomingCallModal from '../components/chat/IncomingCallModal';
 import GlobalSearchModal from '../components/chat/GlobalSearchModal';
 
 const NAV_ITEMS = [

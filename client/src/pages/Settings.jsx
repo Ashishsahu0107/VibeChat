@@ -1,16 +1,12 @@
-import React, { useState, useRef } from "react";
+import { useState, useRef } from "react";
 import useAuthStore from "../store/useAuthStore";
 import {
   FiCamera,
   FiSave,
   FiUser,
-  FiPhone,
   FiLock,
   FiInfo,
   FiBell,
-  FiEye,
-  FiMoon,
-  FiSun,
   FiMonitor,
   FiChevronRight,
   FiLogOut,
@@ -20,12 +16,10 @@ import {
   FiGlobe,
   FiHelpCircle,
   FiTrash2,
-  FiCheck,
   FiAlertTriangle,
 } from "react-icons/fi";
 import { BsShieldCheck } from "react-icons/bs";
 import toast from "react-hot-toast";
-import { useNavigate } from "react-router-dom";
 import ImageCropper from "../components/ImageCropper";
 import LogoutModal from "../components/LogoutModal";
 
@@ -90,7 +84,6 @@ const Settings = () => {
     changePassword,
     updateSettings,
   } = useAuthStore();
-  const navigate = useNavigate();
 
   const [formData, setFormData] = useState({
     fullName: authUser?.fullName || "",
@@ -105,9 +98,6 @@ const Settings = () => {
   const [isUpdating, setIsUpdating] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
   const [activeSection, setActiveSection] = useState("main"); // main | profile | password | privacy | notifications | theme | backup | about | delete
-  const [selectedTheme, setSelectedTheme] = useState(
-    authUser?.settings?.theme || localStorage.getItem("theme") || "dark",
-  );
   const fileInputRef = useRef(null);
   const [cropImageSrc, setCropImageSrc] = useState(null);
   const [showLogoutModal, setShowLogoutModal] = useState(false);

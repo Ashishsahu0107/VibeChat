@@ -19,7 +19,17 @@ export const initSocket = (server) => {
     allowUpgrades: true,
     connectTimeout: 45000,
     cors: {
-      origin: (origin, callback) => callback(null, true),
+      origin: (origin, callback) => {
+        if (!origin) return callback(null, true);
+        const allowedOrigins = (process.env.FRONTEND_URLS || process.env.FRONTEND_URL || "")
+          .split(",")
+          .map((value) => value.trim())
+          .filter(Boolean);
+        if (process.env.NODE_ENV !== "production" || allowedOrigins.includes(origin)) {
+          return callback(null, true);
+        }
+        return callback(new Error("Origin not allowed"));
+      },
       credentials: true,
       methods: ["GET", "POST"],
     },
@@ -46,26 +56,15 @@ export const initSocket = (server) => {
         try {
           const decoded = jwt.verify(
             token,
-            process.env.JWT_SECRET || "vibechat_super_secret_jwt_key_2026_change_in_production"
+            process.env.JWT_SECRET
           );
           if (decoded?.userId) {
             socket.userId = String(decoded.userId);
             return next();
           }
-        } catch (_) {
-          // Token verification failed, check fallback
-        }
+        } catch (_) {}
       }
-
-      // Fallback for local development or client auth payload
-      const authUserId = socket.handshake.auth?.userId;
-      if (authUserId) {
-        socket.userId = String(authUserId);
-        return next();
-      }
-
-      // Allow connection but unauthenticated (setup event can provide userId)
-      return next();
+      return next(new Error("Unauthorized"));
     } catch (err) {
       console.warn("Socket handshake authentication error:", err.message);
       return next();
@@ -101,7 +100,7 @@ export const initSocket = (server) => {
 
     // ── Setup: explicit registration from client ─────────────────────────────
     socket.on("setup", async (userId) => {
-      await registerUserSocket(userId || socket.userId);
+      await registerUserSocket(socket.userId);
     });
 
     // ── Online Users Query ───────────────────────────────────────────────────
@@ -110,10 +109,11 @@ export const initSocket = (server) => {
     });
 
     // ── Join Chat Room ───────────────────────────────────────────────────────
-    socket.on("join-chat", (chatId) => {
-      if (chatId) {
-        socket.join(String(chatId));
-      }
+    socket.on("join-chat", async (chatId) => {
+      if (!chatId || !socket.userId) return;
+      const chat = await Chat.findById(chatId).select("users").lean();
+      if (!chat?.users?.some((u) => String(u) === socket.userId)) return;
+      socket.join(String(chatId));
     });
 
     socket.on("leave-chat", (chatId) => {
@@ -124,9 +124,12 @@ export const initSocket = (server) => {
 
     // ── Typing Indicators ────────────────────────────────────────────────────
     socket.on("typing", async ({ chatId, userId, userName }) => {
-      if (!chatId) return;
+      if (!chatId || !socket.userId) return;
+      const chat = await Chat.findById(chatId).select("users").lean();
+      if (!chat?.users?.some((u) => String(u) === socket.userId)) return;
+      const authenticatedUserId = socket.userId;
       const strChatId = String(chatId);
-      socket.to(strChatId).emit("typing", { chatId: strChatId, userId, userName });
+      socket.to(strChatId).emit("typing", { chatId: strChatId, userId: authenticatedUserId, userName });
 
       // Also broadcast to chat participants to ensure real-time visibility
       try {
@@ -134,8 +137,8 @@ export const initSocket = (server) => {
         if (chat?.users) {
           chat.users.forEach((u) => {
             const uid = String(u._id || u);
-            if (uid !== String(userId)) {
-              io.to(uid).emit("typing", { chatId: strChatId, userId, userName });
+            if (uid !== authenticatedUserId) {
+              io.to(uid).emit("typing", { chatId: strChatId, userId: authenticatedUserId, userName });
             }
           });
         }
@@ -143,17 +146,20 @@ export const initSocket = (server) => {
     });
 
     socket.on("stop-typing", async ({ chatId, userId }) => {
-      if (!chatId) return;
+      if (!chatId || !socket.userId) return;
+      const chat = await Chat.findById(chatId).select("users").lean();
+      if (!chat?.users?.some((u) => String(u) === socket.userId)) return;
+      const authenticatedUserId = socket.userId;
       const strChatId = String(chatId);
-      socket.to(strChatId).emit("stop-typing", { chatId: strChatId, userId });
+      socket.to(strChatId).emit("stop-typing", { chatId: strChatId, userId: authenticatedUserId });
 
       try {
         const chat = await Chat.findById(chatId).select("users").lean();
         if (chat?.users) {
           chat.users.forEach((u) => {
             const uid = String(u._id || u);
-            if (uid !== String(userId)) {
-              io.to(uid).emit("stop-typing", { chatId: strChatId, userId });
+            if (uid !== authenticatedUserId) {
+              io.to(uid).emit("stop-typing", { chatId: strChatId, userId: authenticatedUserId });
             }
           });
         }
@@ -162,13 +168,14 @@ export const initSocket = (server) => {
 
     // ── Message Delivered Receipt ────────────────────────────────────────────
     socket.on("message-delivered", async ({ messageId, chatId, userId }) => {
-      if (!messageId) return;
+      if (!messageId || !socket.userId) return;
+      const authenticatedUserId = socket.userId;
       try {
         const now = new Date();
         const updatedMsg = await Message.findByIdAndUpdate(
           messageId,
           {
-            $addToSet: { deliveredTo: { userId, at: now } },
+            $addToSet: { deliveredTo: { userId: authenticatedUserId, at: now } },
             $set: { status: "delivered" },
           },
           { new: true }
@@ -180,7 +187,7 @@ export const initSocket = (server) => {
           messageId,
           chatId: String(chatId || updatedMsg?.chatId || ""),
           status: "delivered",
-          userId,
+          userId: authenticatedUserId,
         };
 
         if (chatId) {
@@ -194,13 +201,14 @@ export const initSocket = (server) => {
 
     // ── Message Read Receipt ─────────────────────────────────────────────────
     socket.on("message-read", async ({ messageId, chatId, userId }) => {
-      if (!messageId) return;
+      if (!messageId || !socket.userId) return;
+      const authenticatedUserId = socket.userId;
       try {
         const now = new Date();
         const updatedMsg = await Message.findByIdAndUpdate(
           messageId,
           {
-            $addToSet: { readBy: { userId, at: now } },
+            $addToSet: { readBy: { userId: authenticatedUserId, at: now } },
             $set: { status: "read" },
           },
           { new: true }
@@ -212,7 +220,7 @@ export const initSocket = (server) => {
           messageId,
           chatId: String(chatId || updatedMsg?.chatId || ""),
           status: "read",
-          userId,
+          userId: authenticatedUserId,
         };
 
         if (chatId) {
@@ -226,17 +234,20 @@ export const initSocket = (server) => {
 
     // ── Bulk Read ────────────────────────────────────────────────────────────
     socket.on("messages-read-bulk", async ({ chatId, userId }) => {
-      if (!chatId) return;
+      if (!chatId || !socket.userId) return;
+      const authenticatedUserId = socket.userId;
       const strChatId = String(chatId);
-      socket.to(strChatId).emit("messages-read", { chatId: strChatId, userId });
+      const chat = await Chat.findById(chatId).select("users").lean();
+      if (!chat?.users?.some((u) => String(u) === authenticatedUserId)) return;
+      socket.to(strChatId).emit("messages-read", { chatId: strChatId, userId: authenticatedUserId });
 
       try {
         const chat = await Chat.findById(chatId).select("users").lean();
         if (chat?.users) {
           chat.users.forEach((u) => {
             const uid = String(u._id || u);
-            if (uid !== String(userId)) {
-              io.to(uid).emit("messages-read", { chatId: strChatId, userId });
+            if (uid !== authenticatedUserId) {
+              io.to(uid).emit("messages-read", { chatId: strChatId, userId: authenticatedUserId });
             }
           });
         }
@@ -244,10 +255,14 @@ export const initSocket = (server) => {
     });
 
     // ── WebRTC Call Signaling ────────────────────────────────────────────────
-    socket.on("call-user", ({ userToCall, signalData, from, name, isVideoCall, chatId }) => {
-      if (!userToCall) return;
+    socket.on("call-user", async ({ userToCall, signalData, from, name, isVideoCall, chatId }) => {
+      if (!userToCall || !socket.userId) return;
+      if (chatId) {
+        const chat = await Chat.findById(chatId).select("users").lean();
+        if (!chat?.users?.some((u) => String(u) === socket.userId)) return;
+      }
       const targetUid = String(userToCall);
-      const callerUid = String(from || socket.userId);
+      const callerUid = socket.userId;
 
       // 1. Check if receiver is online
       const receiverSockets = userSocketMap.get(targetUid);

@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
-import { FiMail, FiPhone, FiMapPin, FiSend, FiUser, FiMessageSquare } from "react-icons/fi";
+import { FiMail, FiPhone, FiMapPin, FiSend, FiUser } from "react-icons/fi";
 import toast from "react-hot-toast";
 import api from "../config/api";
 

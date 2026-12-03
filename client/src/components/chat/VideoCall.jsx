@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   FiMic,
   FiMicOff,
@@ -131,13 +131,17 @@ const VideoCall = ({
             for (const c of incomingIceCandidates) {
               try {
                 await peer.addIceCandidate(new RTCIceCandidate(c));
-              } catch (_) {}
+              } catch {
+                // Ignore an unavailable media source.
+              }
             }
           }
           for (const c of pendingCandidates.current) {
             try {
               await peer.addIceCandidate(new RTCIceCandidate(c));
-            } catch (_) {}
+            } catch {
+              // Ignore cleanup failures.
+            }
           }
           pendingCandidates.current = [];
 
@@ -196,7 +200,9 @@ const VideoCall = ({
           for (const c of pendingCandidates.current) {
             try {
               await peerRef.current.addIceCandidate(new RTCIceCandidate(c));
-            } catch (_) {}
+            } catch {
+              // Ignore cleanup failures.
+            }
           }
           pendingCandidates.current = [];
         } catch (e) {
@@ -210,7 +216,9 @@ const VideoCall = ({
         if (peerRef.current.remoteDescription) {
           try {
             await peerRef.current.addIceCandidate(new RTCIceCandidate(candidate));
-          } catch (_) {}
+          } catch {
+            // Ignore cleanup failures.
+          }
         } else {
           pendingCandidates.current.push(candidate);
         }
@@ -343,7 +351,7 @@ const VideoCall = ({
           video: { facingMode: { exact: nextMode } },
           audio: false,
         });
-      } catch (_) {
+      } catch {
         // Fallback without exact requirement
         newStream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: nextMode },

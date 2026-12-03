@@ -11,11 +11,23 @@ export const submitContactForm = async (req, res) => {
           error: "Please provide all required fields (name, email, message)",
         });
     }
+    if (
+      typeof name !== "string" ||
+      typeof email !== "string" ||
+      typeof message !== "string" ||
+      name.trim().length < 2 ||
+      name.length > 100 ||
+      message.trim().length < 5 ||
+      message.length > 5000 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+    ) {
+      return res.status(400).json({ error: "Invalid contact form fields" });
+    }
 
     const newContact = new Contact({
-      name,
-      email,
-      message,
+      name: name.trim(),
+      email: email.trim().toLowerCase(),
+      message: message.trim(),
     });
 
     await newContact.save();

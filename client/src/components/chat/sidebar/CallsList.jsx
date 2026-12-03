@@ -1,11 +1,10 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import {
   FiPhone,
   FiPhoneMissed,
   FiPhoneIncoming,
   FiPhoneOutgoing,
   FiArrowLeft,
-  FiVideo,
 } from "react-icons/fi";
 import toast from "react-hot-toast";
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import useChatStore from "../../store/useChatStore";
 import useAuthStore from "../../store/useAuthStore";
 import { useSocket } from "../../context/SocketContext";
@@ -10,20 +10,15 @@ import {
   FiMoreVertical,
   FiVideo,
   FiPhone,
-  FiMic,
   FiTrash,
   FiX,
-  FiEdit2,
-  FiCornerUpLeft,
   FiChevronDown,
   FiSearch,
   FiArrowLeft,
-  FiInfo,
-  FiCheck,
-  FiCopy,
   FiMessageSquare,
+  FiPlay,
 } from "react-icons/fi";
-import { BsCheck, BsCheckAll, BsMicFill, BsFillStarFill } from "react-icons/bs";
+import { BsCheck, BsCheckAll, BsMicFill, BsFillStarFill, BsStopCircle } from "react-icons/bs";
 import {
   MdOutlineReply,
   MdDelete,
@@ -31,7 +26,6 @@ import {
   MdForward,
   MdContentCopy,
   MdStar,
-  MdStarOutline,
   MdInfoOutline,
 } from "react-icons/md";
 import AudioCall from "./AudioCall";
@@ -310,7 +304,7 @@ const AttachmentRenderer = ({ attachment, onMediaClick }) => {
 };
 
 // ── Rich Content Renderer ──────────────────────────────────────────────────────
-const RichContentRenderer = ({ content, isMe, msgId }) => {
+const RichContentRenderer = ({ content, msgId }) => {
   const [selectedPollOption, setSelectedPollOption] = useState(() => {
     try {
       return localStorage.getItem(`poll_vote_${msgId}`) || null;
@@ -328,14 +322,16 @@ const RichContentRenderer = ({ content, isMe, msgId }) => {
     const question = titleLine.replace(/.*\*Poll:\s*/, "").replace(/\*.*$/, "").trim();
     const options = lines
       .filter((l) => l.trim().startsWith("🔘") || l.trim().startsWith("•"))
-      .map((l) => l.replace(/^[🔘•]\s*/, "").trim())
+      .map((l) => l.replace(/^[🔘•]\s*/u, "").trim())
       .filter(Boolean);
 
     const handleVote = (opt) => {
       setSelectedPollOption(opt);
       try {
         localStorage.setItem(`poll_vote_${msgId}`, opt);
-      } catch {}
+      } catch {
+        // Poll votes are optional and may be blocked by storage policy.
+      }
     };
 
     return (
@@ -825,8 +821,8 @@ const Chatting = ({ selectedUser, onBack }) => {
       await sendMessage(customContent.trim(), chatId, []);
       playNotificationSound("send");
       scrollToBottom();
-    } catch (err) {
-      toast.error(err.response?.data?.error || "Failed to send");
+    } catch (error) {
+      toast.error(error?.response?.data?.error || "Failed to send");
     }
   };
 
@@ -837,8 +833,8 @@ const Chatting = ({ selectedUser, onBack }) => {
       await sendMessage("", chatId, [att]);
       playNotificationSound("send");
       scrollToBottom();
-    } catch (err) {
-      toast.error(err.response?.data?.error || "Failed to send attachment");
+    } catch (error) {
+      toast.error(error?.response?.data?.error || "Failed to send attachment");
     } finally {
       setIsUploading(false);
     }
@@ -1099,7 +1095,7 @@ const Chatting = ({ selectedUser, onBack }) => {
 
       mediaRecorder.start();
       setIsRecording(true);
-    } catch (err) {
+    } catch {
       toast.error("Could not access microphone.");
     }
   };
@@ -1201,9 +1197,9 @@ const Chatting = ({ selectedUser, onBack }) => {
         scrollToBottom();
       }
       inputRef.current?.focus();
-    } catch (err) {
+    } catch (error) {
       toast.error(
-        err.response?.data?.error || err.message || "Failed to send message",
+        error.response?.data?.error || error.message || "Failed to send message",
       );
     } finally {
       setIsUploading(false);
@@ -1995,7 +1991,7 @@ const Chatting = ({ selectedUser, onBack }) => {
             await sendMessage("", chatId, [att]);
             playNotificationSound("send");
             scrollToBottom();
-          } catch (err) {
+          } catch {
             toast.error("Failed to send sticker");
           } finally {
             setIsUploading(false);

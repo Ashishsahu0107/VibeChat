@@ -102,8 +102,8 @@ export const allMessages = async (req, res) => {
     );
     const clearedAt = userState?.clearedAt || null;
 
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 50;
+    const page = Math.min(Math.max(parseInt(req.query.page, 10) || 1, 1), 10000);
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 50, 1), 100);
     const skip = (page - 1) * limit;
 
     let query = {
@@ -144,6 +144,10 @@ export const editMessage = async (req, res) => {
   try {
     const msg = await Message.findById(messageId);
     if (!msg) return res.status(404).json({ message: "Message not found" });
+    const chat = await Chat.findById(msg.chatId).select("users").lean();
+    if (!chat?.users?.some((u) => u.toString() === req.user._id.toString())) {
+      return res.status(403).json({ message: "Not a member of this chat" });
+    }
     if (msg.sender.toString() !== req.user._id.toString()) {
       return res.status(403).json({ message: "Cannot edit others' messages" });
     }
@@ -174,8 +178,15 @@ export const deleteMessage = async (req, res) => {
   try {
     const msg = await Message.findById(messageId);
     if (!msg) return res.status(404).json({ message: "Message not found" });
+    const chat = await Chat.findById(msg.chatId).select("users").lean();
+    if (!chat?.users?.some((u) => u.toString() === req.user._id.toString())) {
+      return res.status(403).json({ message: "Not a member of this chat" });
+    }
 
     const isSender = msg.sender.toString() === req.user._id.toString();
+    if (forEveryone && !isSender) {
+      return res.status(403).json({ message: "Only the sender can delete a message for everyone" });
+    }
 
     if (forEveryone && isSender) {
       msg.content = "This message was deleted";
@@ -218,6 +229,13 @@ export const reactToMessage = async (req, res) => {
   try {
     const msg = await Message.findById(messageId);
     if (!msg) return res.status(404).json({ message: "Message not found" });
+    const chat = await Chat.findById(msg.chatId).select("users").lean();
+    if (!chat?.users?.some((u) => u.toString() === req.user._id.toString())) {
+      return res.status(403).json({ message: "Not a member of this chat" });
+    }
+    if (typeof emoji !== "string" || !emoji.trim() || emoji.length > 16) {
+      return res.status(400).json({ message: "Valid emoji required" });
+    }
 
     const userId = req.user._id.toString();
     const existingIdx = msg.reactions.findIndex(
@@ -261,6 +279,10 @@ export const starMessage = async (req, res) => {
   try {
     const msg = await Message.findById(messageId);
     if (!msg) return res.status(404).json({ message: "Message not found" });
+    const chat = await Chat.findById(msg.chatId).select("users").lean();
+    if (!chat?.users?.some((u) => u.toString() === req.user._id.toString())) {
+      return res.status(403).json({ message: "Not a member of this chat" });
+    }
 
     const userId = req.user._id;
     const isStarred = msg.starredBy.some(
@@ -288,6 +310,11 @@ export const markAsRead = async (req, res) => {
   const { chatId } = req.params;
 
   try {
+    const chat = await Chat.findById(chatId).select("users").lean();
+    if (!chat) return res.status(404).json({ message: "Chat not found" });
+    if (!chat.users.some((u) => u.toString() === req.user._id.toString())) {
+      return res.status(403).json({ message: "Not a member of this chat" });
+    }
     // Reset unread count & update messages in parallel
     const [, updated] = await Promise.all([
       Chat.updateOne(
@@ -342,6 +369,23 @@ export const uploadAttachment = async (req, res) => {
     }
 
     const mimeType = req.file.mimetype || "";
+    if (
+      !mimeType.startsWith("image/") &&
+      !mimeType.startsWith("video/") &&
+      !mimeType.startsWith("audio/") &&
+      ![
+        "application/pdf",
+        "application/msword",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/vnd.ms-excel",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "application/vnd.ms-powerpoint",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        "text/plain",
+      ].includes(mimeType)
+    ) {
+      return res.status(400).json({ error: "Unsupported file type" });
+    }
     const isImageOrVideo =
       mimeType.startsWith("image/") || mimeType.startsWith("video/");
     if (isImageOrVideo && req.file.size > 15 * 1024 * 1024) {
@@ -411,12 +455,19 @@ export const searchMessages = async (req, res) => {
   const { chatId } = req.params;
   const { q } = req.query;
 
-  if (!q) return res.status(400).json({ message: "Query required" });
+  if (typeof q !== "string" || !q.trim()) return res.status(400).json({ message: "Query required" });
+  const cleanQuery = q.trim().slice(0, 100);
+  const escapedQuery = cleanQuery.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
   try {
+    const chat = await Chat.findById(chatId).select("users").lean();
+    if (!chat) return res.status(404).json({ message: "Chat not found" });
+    if (!chat.users.some((u) => u.toString() === req.user._id.toString())) {
+      return res.status(403).json({ message: "Not a member of this chat" });
+    }
     const messages = await Message.find({
       chatId,
-      content: { $regex: q, $options: "i" },
+      content: { $regex: escapedQuery, $options: "i" },
       deletedFor: { $ne: req.user._id },
       isDeleted: { $ne: true },
     })

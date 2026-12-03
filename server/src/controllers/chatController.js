@@ -30,8 +30,19 @@ export const fetchChats = async (req, res) => {
 export const accessChat = async (req, res) => {
   const { userId } = req.body;
   if (!userId) return res.status(400).json({ message: "UserId is required" });
+  if (userId.toString() === req.user._id.toString()) {
+    return res.status(400).json({ message: "Cannot create a chat with yourself" });
+  }
 
   try {
+    const target = await User.findById(userId).select("_id blockedUsers").lean();
+    if (!target) return res.status(404).json({ message: "User not found" });
+    if (
+      req.user.blockedUsers?.some((id) => id.toString() === userId.toString()) ||
+      target.blockedUsers?.some((id) => id.toString() === req.user._id.toString())
+    ) {
+      return res.status(403).json({ message: "Chat is blocked" });
+    }
     let chats = await Chat.find({
       isGroupChat: false,
       users: { $all: [req.user._id, userId] },
@@ -82,8 +93,19 @@ export const createGroupChat = async (req, res) => {
       .status(400)
       .json({ message: "More than 2 users required for a group chat" });
   }
+  if (!Array.isArray(parsedUsers)) {
+    return res.status(400).json({ message: "Invalid users data" });
+  }
+  const uniqueUsers = [...new Set(parsedUsers.map((id) => id.toString()))];
+  if (uniqueUsers.length !== parsedUsers.length) {
+    return res.status(400).json({ message: "Duplicate users are not allowed" });
+  }
+  const existingUsers = await User.find({ _id: { $in: uniqueUsers } }).select("_id").lean();
+  if (existingUsers.length !== uniqueUsers.length) {
+    return res.status(404).json({ message: "One or more users were not found" });
+  }
 
-  const allUsers = [...parsedUsers, req.user._id.toString()];
+  const allUsers = [...uniqueUsers, req.user._id.toString()];
 
   try {
     const groupChat = await Chat.create({
@@ -161,6 +183,9 @@ export const updateGroupAvatar = async (req, res) => {
   try {
     if (!req.file)
       return res.status(400).json({ message: "No image provided" });
+    if (!req.file.mimetype?.startsWith("image/")) {
+      return res.status(400).json({ message: "Only image files are allowed" });
+    }
     if (req.file.size > 5 * 1024 * 1024) {
       return res
         .status(400)
@@ -212,7 +237,7 @@ export const updateGroupAvatar = async (req, res) => {
 export const addToGroup = async (req, res) => {
   const { chatId, userId } = req.body;
   try {
-    const chat = await Chat.findById(chatId).select("groupAdmins").lean();
+    const chat = await Chat.findById(chatId).select("groupAdmins users").lean();
     if (!chat) return res.status(404).json({ message: "Chat Not Found" });
 
     const isAdmin = chat.groupAdmins.some(
@@ -220,10 +245,15 @@ export const addToGroup = async (req, res) => {
     );
     if (!isAdmin)
       return res.status(403).json({ message: "Only admins can add members" });
+    if (chat.users.some((u) => u.toString() === userId.toString())) {
+      return res.status(400).json({ message: "User is already a member" });
+    }
+    const target = await User.findById(userId).select("_id").lean();
+    if (!target) return res.status(404).json({ message: "User not found" });
 
     const added = await Chat.findByIdAndUpdate(
       chatId,
-      { $push: { users: userId, userStates: { userId } } },
+      { $addToSet: { users: userId, userStates: { userId } } },
       { new: true },
     )
       .populate("users", "fullName profilePic email isOnline lastSeen")
@@ -247,13 +277,16 @@ export const addToGroup = async (req, res) => {
 export const removeFromGroup = async (req, res) => {
   const { chatId, userId } = req.body;
   try {
-    const chat = await Chat.findById(chatId).select("groupAdmins").lean();
+    const chat = await Chat.findById(chatId).select("groupAdmins users").lean();
     if (!chat) return res.status(404).json({ message: "Chat Not Found" });
 
     const isAdmin = chat.groupAdmins.some(
       (a) => a.toString() === req.user._id.toString(),
     );
     const isSelf = userId === req.user._id.toString();
+    if (!chat.users.some((u) => u.toString() === userId.toString())) {
+      return res.status(400).json({ message: "User is not a member" });
+    }
 
     if (!isAdmin && !isSelf) {
       return res
@@ -287,7 +320,7 @@ export const removeFromGroup = async (req, res) => {
 export const makeAdmin = async (req, res) => {
   const { chatId, userId } = req.body;
   try {
-    const chat = await Chat.findById(chatId).select("groupAdmins").lean();
+    const chat = await Chat.findById(chatId).select("groupAdmins users").lean();
     if (!chat) return res.status(404).json({ message: "Chat Not Found" });
 
     const isAdmin = chat.groupAdmins.some(
@@ -295,6 +328,9 @@ export const makeAdmin = async (req, res) => {
     );
     if (!isAdmin)
       return res.status(403).json({ message: "Only admins can assign admins" });
+    if (!chat.users.some((u) => u.toString() === userId.toString())) {
+      return res.status(400).json({ message: "User is not a member" });
+    }
 
     const updated = await Chat.findByIdAndUpdate(
       chatId,
@@ -325,6 +361,9 @@ export const updateChatState = async (req, res) => {
   try {
     const chat = await Chat.findById(chatId);
     if (!chat) return res.status(404).json({ message: "Chat Not Found" });
+    if (!chat.users.some((u) => u.toString() === req.user._id.toString())) {
+      return res.status(403).json({ message: "Not a member of this chat" });
+    }
 
     let stateIndex = chat.userStates.findIndex(
       (s) => s.userId?.toString() === req.user._id.toString(),

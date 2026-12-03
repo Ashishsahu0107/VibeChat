@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import {
   FiMail,
   FiLock,
@@ -74,7 +74,7 @@ const ForgotPasswordModal = ({ isOpen, onClose, initialEmail = "" }) => {
 
     setLoading(true);
     try {
-      const res = await api.post("/auth/forgot-password", {
+      await api.post("/auth/forgot-password", {
         email: email.trim().toLowerCase(),
       });
       toast.success("OTP sent successfully to your email.");

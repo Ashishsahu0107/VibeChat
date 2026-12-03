@@ -1,4 +1,3 @@
-import React from "react";
 import Settings from "../../../pages/Settings";
 
 // Render the full Settings page inside the sidebar

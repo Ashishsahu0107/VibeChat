@@ -68,7 +68,9 @@ const useAuthStore = create((set, get) => ({
   logout: async () => {
     try {
       await api.post("/auth/logout");
-    } catch (_) {}
+    } catch {
+      // Logout is best-effort; local auth state is cleared below.
+    }
     get().setAuthUser(null);
   },
 

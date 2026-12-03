@@ -10,6 +10,12 @@ export const createStatus = async (req, res) => {
     if (!type || !content) {
       return res.status(400).json({ message: "Type and content are required" });
     }
+    if (!["text", "image", "video"].includes(type)) {
+      return res.status(400).json({ message: "Invalid status type" });
+    }
+    if (typeof content !== "string" || content.length > 5000) {
+      return res.status(400).json({ message: "Status content is invalid" });
+    }
 
     // Debounce duplicate status submissions within 10 seconds
     const recentDuplicate = await Status.findOne({
@@ -90,6 +96,17 @@ export const viewStatus = async (req, res) => {
 
     const status = await Status.findById(statusId);
     if (!status) return res.status(404).json({ message: "Status not found" });
+    if (status.expiresAt <= new Date()) {
+      return res.status(410).json({ message: "Status has expired" });
+    }
+    if (status.sender.toString() !== req.user._id.toString()) {
+      const relatedChat = await Chat.findOne({
+        users: { $all: [status.sender, req.user._id] },
+      }).select("_id").lean();
+      if (!relatedChat) {
+        return res.status(403).json({ message: "Status is not available" });
+      }
+    }
 
     // Don't count own views
     if (status.sender.toString() === req.user._id.toString()) {

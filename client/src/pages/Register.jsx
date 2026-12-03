@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -17,66 +17,6 @@ import useAuthStore from "../store/useAuthStore";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-// ChatApp Purple Logo (from Figma Screens 1, 5, 6, 7, 8)
-const ChatAppLogo = ({ size = 56, className = "" }) => (
-  <div
-    className={`inline-flex items-center justify-center rounded-2xl bg-[#7C3AED] text-white shadow-lg shadow-purple-600/35 border border-purple-400/30 ${className}`}
-    style={{ width: size, height: size }}
-  >
-    <svg
-      width={size * 0.55}
-      height={size * 0.55}
-      viewBox="0 0 24 24"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <path
-        d="M12 3C6.477 3 2 6.918 2 11.75C2 14.156 3.12 16.326 4.965 17.868C4.52 19.467 3.53 20.843 3.495 20.892C3.33 21.121 3.376 21.439 3.6 21.611C3.722 21.706 3.869 21.75 4.015 21.75C4.12 21.75 4.225 21.724 4.321 21.671C6.273 20.605 7.828 19.866 8.529 19.504C9.627 19.824 10.792 20 12 20C17.523 20 22 16.082 22 11.75C22 6.918 17.523 3 12 3Z"
-        fill="currentColor"
-      />
-      <circle cx="8" cy="11.75" r="1.5" fill="#FFFFFF" />
-      <circle cx="12" cy="11.75" r="1.5" fill="#FFFFFF" />
-      <circle cx="16" cy="11.75" r="1.5" fill="#FFFFFF" />
-    </svg>
-  </div>
-);
-
-// Lavender OTP Badge Logo (Screen 7)
-const OtpBadgeLogo = ({ size = 64 }) => (
-  <div
-    className="inline-flex items-center justify-center rounded-2xl bg-[#EDE9FE] text-[#7C3AED] border border-purple-200 shadow-sm mx-auto mb-3"
-    style={{ width: size, height: size }}
-  >
-    <div className="relative flex items-center justify-center">
-      <svg
-        width={size * 0.55}
-        height={size * 0.55}
-        viewBox="0 0 24 24"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <path
-          d="M4 4H20C21.1 4 22 4.9 22 6V18C22 19.1 21.1 20 20 20H4C2.9 20 2 19.1 2 18V6C2 4.9 2.9 4 4 4Z"
-          fill="#C4B5FD"
-          stroke="#7C3AED"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M22 6L12 13L2 6"
-          stroke="#7C3AED"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-      <span className="absolute -bottom-1 font-mono text-[9px] font-extrabold tracking-widest text-[#6D28D9] bg-white px-1 rounded shadow-xs">
-        OTP
-      </span>
-    </div>
-  </div>
-);
 
 const Register = () => {
   const setAuthUser = useAuthStore((state) => state.setAuthUser);

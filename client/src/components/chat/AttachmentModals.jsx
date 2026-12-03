@@ -3,27 +3,15 @@ import {
   FiX,
   FiPlus,
   FiTrash2,
-  FiCalendar,
   FiClock,
   FiMapPin,
-  FiUser,
-  FiPhone,
-  FiMail,
   FiArrowLeft,
   FiCheck,
   FiCheckCircle,
   FiBellOff,
-  FiClock as FiDisappearClock,
-  FiShare2,
-  FiAlertTriangle,
   FiDownload,
   FiShield,
-  FiRadio,
-  FiCamera,
-  FiMic,
-  FiFolder,
 } from "react-icons/fi";
-import { IoBarChart, IoCalendar, IoPerson, IoLocation, IoSparkles, IoCamera, IoHeadset } from "react-icons/io5";
 import toast from "react-hot-toast";
 import api from "../../config/api";
 
@@ -511,7 +499,7 @@ export const LocationModal = ({ isOpen, onClose, onSendLocation }) => {
 // ── Screen 50: Mute & Unmute Modal ──────────────────────────────────────────
 export const MuteModal = ({ isOpen, onClose, onMute }) => {
   const [duration, setDuration] = useState("8 Hours");
-  const [showNotifications, setShowNotifications] = useState(false);
+  const showNotifications = true;
 
   if (!isOpen) return null;
 
@@ -1078,8 +1066,8 @@ export const CameraModal = ({ isOpen, onClose, onCapturePhoto, onFallbackPicker 
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
       }
-    } catch (err) {
-      console.warn("Camera access failed:", err);
+    } catch (error) {
+      console.warn("Camera access failed:", error);
       setCameraError(true);
     }
   };
@@ -1263,7 +1251,7 @@ export const AudioModal = ({ isOpen, onClose, onSendAudio, onUploadAudioFile }) 
       timerRef.current = setInterval(() => {
         setRecordingTime((t) => t + 1);
       }, 1000);
-    } catch (err) {
+    } catch {
       toast.error("Could not access microphone.");
     }
   };

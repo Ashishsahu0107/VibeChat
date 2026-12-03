@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from "react";
-import { FiX, FiMoreVertical, FiEye, FiTrash2, FiSend } from "react-icons/fi";
+import { useState, useEffect, useRef } from "react";
+import { FiX, FiEye, FiTrash2, FiSend } from "react-icons/fi";
 import useStatusStore from "../../../store/useStatusStore";
 import useChatStore from "../../../store/useChatStore";
 

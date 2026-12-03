@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { FiSearch, FiUserPlus, FiArrowLeft } from "react-icons/fi";
 import { BsPersonCircle } from "react-icons/bs";
 import api from "../../../config/api";

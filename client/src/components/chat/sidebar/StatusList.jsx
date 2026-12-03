@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { FiPlus, FiCamera, FiEdit3 } from "react-icons/fi";
 import useStatusStore from "../../../store/useStatusStore";
 import useAuthStore from "../../../store/useAuthStore";

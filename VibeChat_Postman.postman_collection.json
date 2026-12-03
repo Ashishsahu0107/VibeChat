@@ -1,0 +1,220 @@
+{
+  "info": {
+    "name": "VibeChat API",
+    "_postman_id": "5f1d9e8d-a9ca-4d5f-9ee5-58d870b7d5a1",
+    "description": "Complete REST API collection for VibeChat.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4500/api" },
+    { "key": "token", "value": "" },
+    { "key": "userId", "value": "" },
+    { "key": "chatId", "value": "" },
+    { "key": "messageId", "value": "" },
+    { "key": "statusId", "value": "" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+  },
+  "item": [
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Send Registration OTP",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/auth/send-register-otp", "body": { "mode": "raw", "raw": "{\n  \"fullName\": \"Test User\",\n  \"email\": \"test@example.com\",\n  \"password\": \"Password123\",\n  \"phone\": \"\"\n}" } }
+        },
+        {
+          "name": "Register (Compatibility Alias)",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/auth/register", "body": { "mode": "raw", "raw": "{\n  \"fullName\": \"Test User\",\n  \"email\": \"test@example.com\",\n  \"password\": \"Password123\",\n  \"phone\": \"\"\n}" } }
+        },
+        {
+          "name": "Verify Registration OTP",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/auth/verify-register-otp", "body": { "mode": "raw", "raw": "{\n  \"email\": \"test@example.com\",\n  \"otp\": \"123456\"\n}" } }
+        },
+        {
+          "name": "Resend Registration OTP",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/auth/resend-register-otp", "body": { "mode": "raw", "raw": "{\n  \"email\": \"test@example.com\"\n}" } }
+        },
+        {
+          "name": "Login",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/auth/login", "body": { "mode": "raw", "raw": "{\n  \"email\": \"test@example.com\",\n  \"password\": \"Password123\"\n}" } }
+        },
+        {
+          "name": "Google Login",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/auth/googleLogin", "body": { "mode": "raw", "raw": "{\n  \"idToken\": \"GOOGLE_ID_TOKEN\",\n  \"email\": \"test@example.com\",\n  \"id\": \"GOOGLE_SUBJECT\",\n  \"fullName\": \"Test User\",\n  \"profilePic\": \"https://example.com/profile.jpg\"\n}" } }
+        },
+        {
+          "name": "Logout",
+          "request": { "method": "POST", "url": "{{baseUrl}}/auth/logout" }
+        },
+        {
+          "name": "Forgot Password",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/auth/forgot-password", "body": { "mode": "raw", "raw": "{\n  \"email\": \"test@example.com\"\n}" } }
+        },
+        {
+          "name": "Reset Password",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/auth/reset-password", "body": { "mode": "raw", "raw": "{\n  \"email\": \"test@example.com\",\n  \"otp\": \"123456\",\n  \"newPassword\": \"NewPassword123\"\n}" } }
+        },
+        {
+          "name": "Check Authentication",
+          "request": { "method": "GET", "url": "{{baseUrl}}/auth/check" }
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "List/Search Users",
+          "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/users?search=", "host": ["{{baseUrl}}"], "path": ["users"], "query": [{ "key": "search", "value": "" }] } }
+        },
+        {
+          "name": "Global Search",
+          "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/users/search?q=test", "host": ["{{baseUrl}}"], "path": ["users", "search"], "query": [{ "key": "q", "value": "test" }] } }
+        },
+        {
+          "name": "Get User by ID",
+          "request": { "method": "GET", "url": "{{baseUrl}}/users/{{userId}}" }
+        },
+        {
+          "name": "Update Profile",
+          "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/users/profile", "body": { "mode": "raw", "raw": "{\n  \"fullName\": \"Updated Name\",\n  \"phone\": \"1234567890\",\n  \"about\": \"Hello\",\n  \"settings\": {\n    \"theme\": \"dark\",\n    \"notifications\": true,\n    \"readReceipts\": true,\n    \"lastSeenVisible\": true\n  }\n}" } }
+        },
+        {
+          "name": "Upload Profile Image",
+          "request": { "method": "POST", "url": "{{baseUrl}}/users/profile/image", "body": { "mode": "formdata", "formdata": [{ "key": "image", "type": "file", "src": [] }] } }
+        },
+        {
+          "name": "Change Password",
+          "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/users/change-password", "body": { "mode": "raw", "raw": "{\n  \"currentPassword\": \"Password123\",\n  \"newPassword\": \"NewPassword123\"\n}" } }
+        },
+        {
+          "name": "Block User",
+          "request": { "method": "POST", "url": "{{baseUrl}}/users/block/{{userId}}" }
+        },
+        {
+          "name": "Unblock User",
+          "request": { "method": "POST", "url": "{{baseUrl}}/users/unblock/{{userId}}" }
+        }
+      ]
+    },
+    {
+      "name": "Chats",
+      "item": [
+        {
+          "name": "Fetch Chats",
+          "request": { "method": "GET", "url": "{{baseUrl}}/chats" }
+        },
+        {
+          "name": "Access/Create Direct Chat",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/chats", "body": { "mode": "raw", "raw": "{\n  \"userId\": \"{{userId}}\"\n}" } }
+        },
+        {
+          "name": "Create Group Chat",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/chats/group", "body": { "mode": "raw", "raw": "{\n  \"name\": \"Project Group\",\n  \"description\": \"Team chat\",\n  \"users\": [\"{{userId}}\"]\n}" } }
+        },
+        {
+          "name": "Rename Group",
+          "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/chats/rename", "body": { "mode": "raw", "raw": "{\n  \"chatId\": \"{{chatId}}\",\n  \"chatName\": \"New Group Name\",\n  \"description\": \"Updated description\"\n}" } }
+        },
+        {
+          "name": "Add Group Member",
+          "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/chats/groupadd", "body": { "mode": "raw", "raw": "{\n  \"chatId\": \"{{chatId}}\",\n  \"userId\": \"{{userId}}\"\n}" } }
+        },
+        {
+          "name": "Remove Group Member",
+          "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/chats/groupremove", "body": { "mode": "raw", "raw": "{\n  \"chatId\": \"{{chatId}}\",\n  \"userId\": \"{{userId}}\"\n}" } }
+        },
+        {
+          "name": "Make Group Admin",
+          "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/chats/makeadmin", "body": { "mode": "raw", "raw": "{\n  \"chatId\": \"{{chatId}}\",\n  \"userId\": \"{{userId}}\"\n}" } }
+        },
+        {
+          "name": "Update Chat State",
+          "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/chats/{{chatId}}/state", "body": { "mode": "raw", "raw": "{\n  \"isPinned\": false,\n  \"isMuted\": false,\n  \"isArchived\": false,\n  \"clearChat\": false\n}" } }
+        },
+        {
+          "name": "Update Group Avatar",
+          "request": { "method": "PUT", "url": "{{baseUrl}}/chats/{{chatId}}/avatar", "body": { "mode": "formdata", "formdata": [{ "key": "image", "type": "file", "src": [] }] } }
+        },
+        {
+          "name": "Delete/Leave Chat",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/chats/{{chatId}}" }
+        }
+      ]
+    },
+    {
+      "name": "Messages",
+      "item": [
+        {
+          "name": "Fetch Messages",
+          "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/messages/{{chatId}}?page=1&limit=50", "host": ["{{baseUrl}}"], "path": ["messages", "{{chatId}}"], "query": [{ "key": "page", "value": "1" }, { "key": "limit", "value": "50" }] } }
+        },
+        {
+          "name": "Search Messages",
+          "request": { "method": "GET", "url": { "raw": "{{baseUrl}}/messages/{{chatId}}/search?q=test", "host": ["{{baseUrl}}"], "path": ["messages", "{{chatId}}", "search"], "query": [{ "key": "q", "value": "test" }] } }
+        },
+        {
+          "name": "Send Message",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/messages", "body": { "mode": "raw", "raw": "{\n  \"content\": \"Hello from Postman\",\n  \"chatId\": \"{{chatId}}\",\n  \"attachments\": [],\n  \"replyTo\": null,\n  \"isForwarded\": false\n}" } }
+        },
+        {
+          "name": "Edit Message",
+          "request": { "method": "PUT", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/messages/{{messageId}}/edit", "body": { "mode": "raw", "raw": "{\n  \"content\": \"Edited message\"\n}" } }
+        },
+        {
+          "name": "Delete Message",
+          "request": { "method": "DELETE", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/messages/{{messageId}}", "body": { "mode": "raw", "raw": "{\n  \"forEveryone\": false\n}" } }
+        },
+        {
+          "name": "React to Message",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/messages/{{messageId}}/react", "body": { "mode": "raw", "raw": "{\n  \"emoji\": \"👍\"\n}" } }
+        },
+        {
+          "name": "Star/Unstar Message",
+          "request": { "method": "POST", "url": "{{baseUrl}}/messages/{{messageId}}/star" }
+        },
+        {
+          "name": "Mark Chat Messages as Read",
+          "request": { "method": "POST", "url": "{{baseUrl}}/messages/{{chatId}}/read" }
+        },
+        {
+          "name": "Upload Attachment",
+          "request": { "method": "POST", "url": "{{baseUrl}}/messages/upload/file", "body": { "mode": "formdata", "formdata": [{ "key": "file", "type": "file", "src": [] }] } }
+        }
+      ]
+    },
+    {
+      "name": "Status",
+      "item": [
+        {
+          "name": "Create Status",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/status", "body": { "mode": "raw", "raw": "{\n  \"type\": \"text\",\n  \"content\": \"Hello everyone\",\n  \"background\": \"#0f172a\"\n}" } }
+        },
+        {
+          "name": "Get Statuses",
+          "request": { "method": "GET", "url": "{{baseUrl}}/status" }
+        },
+        {
+          "name": "View Status",
+          "request": { "method": "POST", "url": "{{baseUrl}}/status/{{statusId}}/view" }
+        },
+        {
+          "name": "Delete Status",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/status/{{statusId}}" }
+        }
+      ]
+    },
+    {
+      "name": "Public",
+      "item": [
+        {
+          "name": "Submit Contact Form",
+          "request": { "method": "POST", "header": [{ "key": "Content-Type", "value": "application/json" }], "url": "{{baseUrl}}/public/contact", "auth": { "type": "noauth" }, "body": { "mode": "raw", "raw": "{\n  \"name\": \"Test User\",\n  \"email\": \"test@example.com\",\n  \"message\": \"Test contact message\"\n}" } }
+        }
+      ]
+    }
+  ]
+}

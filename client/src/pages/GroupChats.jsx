@@ -1,6 +1,5 @@
-import React from 'react';
 import { motion } from 'framer-motion';
-import { FiUsers, FiMessageSquare, FiSettings, FiShield, FiCheck, FiArrowRight } from 'react-icons/fi';
+import { FiUsers, FiSettings, FiMessageSquare, FiCheck, FiArrowRight } from 'react-icons/fi';
 import { Link } from 'react-router-dom';
 
 const GroupChats = () => {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import {
   FiSearch, FiPlus, FiUsers, FiX, FiCheck,
   FiBell, FiBellOff, FiArchive, FiTrash2, 
@@ -26,7 +26,6 @@ const NewChatModal = ({ onClose, onSelectChat }) => {
       setLoading(false);
       return;
     }
-    setLoading(true);
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(async () => {
       try {
@@ -35,7 +34,7 @@ const NewChatModal = ({ onClose, onSelectChat }) => {
       } catch {
         setUsers([]);
       } finally {
-        setLoading(false);
+        // Keep search state stable.
       }
     }, 250);
   };
@@ -111,18 +110,15 @@ const NewChatModal = ({ onClose, onSelectChat }) => {
 // ── New Group Modal (Figma Screen 23: Create Group) ───────────────────────────
 const NewGroupModal = ({ onClose, onSelectChat }) => {
   const [groupName, setGroupName] = useState("");
-  const [groupDesc, setGroupDesc] = useState("");
   const [search, setSearch] = useState("");
   const [allUsers, setAllUsers] = useState([]);
   const [selectedUsers, setSelectedUsers] = useState([]);
-  const [loading, setLoading] = useState(false);
   const [creating, setCreating] = useState(false);
   const { createGroup } = useChatStore();
   const debounceRef = useRef(null);
 
   const handleSearch = (q) => {
     setSearch(q);
-    setLoading(true);
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(async () => {
       try {
@@ -131,7 +127,7 @@ const NewGroupModal = ({ onClose, onSelectChat }) => {
       } catch {
         setAllUsers([]);
       } finally {
-        setLoading(false);
+        // Keep the modal state stable after search.
       }
     }, 250);
   };
@@ -153,7 +149,7 @@ const NewGroupModal = ({ onClose, onSelectChat }) => {
     if (selectedUsers.length < 1) return toast.error("Please add at least 1 member");
     setCreating(true);
     try {
-      const group = await createGroup(groupName, selectedUsers, groupDesc);
+      const group = await createGroup(groupName, selectedUsers, "");
       onSelectChat(group);
       onClose();
       toast.success("Group created successfully!");

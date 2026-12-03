@@ -1,6 +1,5 @@
-import React from 'react';
 import { motion } from 'framer-motion';
-import { FiImage, FiVideo, FiFileText, FiLock, FiZap, FiCheck, FiArrowRight } from 'react-icons/fi';
+import { FiImage, FiVideo, FiFileText, FiCheck, FiArrowRight } from 'react-icons/fi';
 import { Link } from 'react-router-dom';
 
 const MediaSharing = () => {

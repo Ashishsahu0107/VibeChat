@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   FiMessageSquare,
@@ -6,8 +6,6 @@ import {
   FiX,
   FiSettings,
   FiLogOut,
-  FiSun,
-  FiMoon,
 } from "react-icons/fi";
 import useAuthStore from "../store/useAuthStore";
 import LogoutModal from "./LogoutModal";

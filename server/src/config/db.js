@@ -1,12 +1,4 @@
 import mongoose from "mongoose";
-import dns from "dns";
-
-// Ensure Node.js resolves MongoDB Atlas SRV records reliably across all ISPs and Windows DNS
-try {
-  dns.setServers(["8.8.8.8", "1.1.1.1", "8.8.4.4"]);
-} catch (e) {
-  console.warn("Could not set custom DNS servers:", e.message);
-}
 
 const connectDB = async (retryCount = 0) => {
   try {

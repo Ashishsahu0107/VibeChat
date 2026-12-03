@@ -1,7 +1,6 @@
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   FiSearch,
-  FiX,
   FiMessageSquare,
   FiUser,
   FiClock,

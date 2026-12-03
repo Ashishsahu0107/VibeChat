@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { useSocket } from "../../context/SocketContext";
 import { FiPhone, FiVideo, FiPhoneOff } from "react-icons/fi";
 import AudioCall from "./AudioCall";

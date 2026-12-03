@@ -37,7 +37,9 @@ api.interceptors.request.use(
           const parsed = JSON.parse(stored);
           token = parsed?.token;
         }
-      } catch (_) {}
+      } catch {
+        // Ignore malformed or unavailable auth storage.
+      }
     }
     if (token) {
       config.headers = config.headers || {};

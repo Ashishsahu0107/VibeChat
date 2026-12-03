@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import { useState, useRef } from "react";
 import { FiX, FiSend, FiImage, FiType } from "react-icons/fi";
 import toast from "react-hot-toast";
 import useStatusStore from "../../../store/useStatusStore";

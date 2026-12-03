@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   FiMic,
   FiMicOff,
@@ -115,13 +115,17 @@ const AudioCall = ({
             for (const c of incomingIceCandidates) {
               try {
                 await peer.addIceCandidate(new RTCIceCandidate(c));
-              } catch (_) {}
+              } catch {
+                // Ignore an unavailable media source.
+              }
             }
           }
           for (const c of pendingCandidates.current) {
             try {
               await peer.addIceCandidate(new RTCIceCandidate(c));
-            } catch (_) {}
+            } catch {
+              // Ignore cleanup failures.
+            }
           }
           pendingCandidates.current = [];
 
@@ -179,7 +183,9 @@ const AudioCall = ({
           for (const c of pendingCandidates.current) {
             try {
               await peerRef.current.addIceCandidate(new RTCIceCandidate(c));
-            } catch (_) {}
+            } catch {
+              // Ignore WebRTC state cleanup failures.
+            }
           }
           pendingCandidates.current = [];
         } catch (e) {
@@ -193,7 +199,9 @@ const AudioCall = ({
         if (peerRef.current.remoteDescription) {
           try {
             await peerRef.current.addIceCandidate(new RTCIceCandidate(candidate));
-          } catch (_) {}
+          } catch {
+            // Ignore cleanup failures.
+          }
         } else {
           pendingCandidates.current.push(candidate);
         }

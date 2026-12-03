@@ -17,6 +17,10 @@ import { initSocket } from "./src/socket/socket.js";
 
 dotenv.config();
 import "./src/cron/cleanup.js";
+if (!process.env.JWT_SECRET) {
+  console.error("FATAL: JWT_SECRET is required.");
+  process.exit(1);
+}
 const port = process.env.PORT || 5000;
 const app = express();
 
@@ -53,7 +57,17 @@ app.use(express.urlencoded({ extended: true, limit: "2mb" }));
 app.use(cookieParser());
 app.use(
   cors({
-    origin: (origin, callback) => callback(null, true),
+    origin: (origin, callback) => {
+      if (!origin) return callback(null, true);
+      const allowedOrigins = (process.env.FRONTEND_URLS || process.env.FRONTEND_URL || "")
+        .split(",")
+        .map((value) => value.trim())
+        .filter(Boolean);
+      if (process.env.NODE_ENV !== "production" || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error("Origin not allowed by CORS"));
+    },
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
@@ -65,6 +79,11 @@ app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("X-XSS-Protection", "1; mode=block");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(self), microphone=(self), geolocation=()");
+  if (process.env.NODE_ENV === "production") {
+    res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+  }
   next();
 });
 
@@ -88,6 +107,11 @@ if (process.env.NODE_ENV === "production") {
       maxAge: "1y", // Aggressive caching for hashed assets
       etag: true,
       immutable: true,
+      setHeaders: (res, filePath) => {
+        if (filePath.endsWith(".html")) {
+          res.setHeader("Cache-Control", "no-cache");
+        }
+      },
     })
   );
   // Catch-all route for frontend
@@ -107,7 +131,10 @@ app.use((req, res) => {
 // ── Error Handler ──────────────────────────────────────────────────────────
 app.use((err, req, res, next) => {
   console.error("Unhandled error:", err);
-  res.status(500).json({ error: err.message || "Internal server error" });
+  const status = err.statusCode || err.status || 500;
+  res.status(status).json({
+    error: status >= 500 ? "Internal server error" : err.message,
+  });
 });
 
 // ── Start ──────────────────────────────────────────────────────────────────

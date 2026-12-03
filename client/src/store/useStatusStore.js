@@ -59,7 +59,7 @@ const useStatusStore = create((set, get) => ({
 
   viewStatus: async (statusId) => {
     try {
-      const res = await api.post(`/status/${statusId}/view`);
+      await api.post(`/status/${statusId}/view`);
       const authUser = useAuthStore.getState().authUser;
 
       // Update locally

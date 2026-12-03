@@ -1,4 +1,4 @@
-import React, {
+import {
   createContext,
   useContext,
   useEffect,
@@ -52,7 +52,9 @@ export const startRingtone = () => {
       osc2.start(sharedAudioCtx.currentTime);
       osc1.stop(sharedAudioCtx.currentTime + 1.2);
       osc2.stop(sharedAudioCtx.currentTime + 1.2);
-    } catch (_) {}
+    } catch {
+      // Web Audio is optional and may be blocked by the browser.
+    }
   };
   playPulse();
   ringtoneInterval = setInterval(playPulse, 2500);
@@ -96,7 +98,9 @@ export const startRingback = () => {
       osc2.start(sharedAudioCtx.currentTime);
       osc1.stop(sharedAudioCtx.currentTime + 1.5);
       osc2.stop(sharedAudioCtx.currentTime + 1.5);
-    } catch (_) {}
+    } catch {
+      // Web Audio is optional and may be blocked by the browser.
+    }
   };
   playTone();
   ringbackInterval = setInterval(playTone, 3000);
@@ -177,7 +181,7 @@ export const playNotificationSound = (type = "receive") => {
       oscillator.start(sharedAudioCtx.currentTime);
       oscillator.stop(sharedAudioCtx.currentTime + 0.15);
     }
-  } catch (_) {
+  } catch {
     // Ignore if browser blocks auto-play
   }
 };
@@ -461,7 +465,7 @@ export const SocketProvider = ({ children }) => {
       useStatusStore.getState().handleSocketStatusViewed(data);
     });
 
-    newSocket.on("status-deleted", (statusId) => {
+    newSocket.on("status-deleted", () => {
       useStatusStore.getState().fetchStatuses();
     });
 

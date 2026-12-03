@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import { useState, useRef } from "react";
 import {
   FiClock,
   FiDownload,
@@ -10,7 +10,6 @@ import {
   FiUserMinus,
   FiBell,
   FiBellOff,
-  FiArchive,
   FiChevronRight,
   FiImage,
   FiFileText,
@@ -21,7 +20,6 @@ import {
 import { MdAdminPanelSettings } from "react-icons/md";
 import { BsPinAngle } from "react-icons/bs";
 import useChatStore from "../../store/useChatStore";
-import useAuthStore from "../../store/useAuthStore";
 import api from "../../config/api";
 import toast from "react-hot-toast";
 import {
@@ -159,10 +157,6 @@ const ChatInfoPanel = ({ chat, onClose, authUser }) => {
     toast.success(userState?.isPinned ? "Unpinned" : "Pinned");
   };
 
-  const handleArchive = async () => {
-    await updateChatState(chat._id, { isArchived: !userState?.isArchived });
-    toast.success(userState?.isArchived ? "Unarchived" : "Archived");
-  };
 
   const handleClearChat = async () => {
     if (!confirm("Clear all messages? This cannot be undone.")) return;

@@ -1,6 +1,5 @@
-import React from 'react';
 import { motion } from 'framer-motion';
-import { FiBriefcase, FiMapPin, FiClock, FiArrowRight } from 'react-icons/fi';
+import { FiMapPin, FiClock, FiArrowRight } from 'react-icons/fi';
 
 const Jobs = () => {
   const jobsList = [

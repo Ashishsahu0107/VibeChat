@@ -9,6 +9,12 @@ import {
 } from "../utils/sendEmail.js";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const isStrongPassword = (password) =>
+  typeof password === "string" &&
+  password.length >= 8 &&
+  /[a-z]/.test(password) &&
+  /[A-Z]/.test(password) &&
+  /\d/.test(password);
 
 const formatEmailError = (mailError) => {
   if (!mailError)
@@ -44,17 +50,18 @@ export const sendRegisterOtp = async (req, res) => {
         .json({ error: "Please provide a valid email address" });
     }
 
-    if (typeof password !== "string" || password.length < 6) {
+    if (!isStrongPassword(password)) {
       return res
         .status(400)
-        .json({ error: "Password must be at least 6 characters long" });
+        .json({ error: "Password must be at least 8 characters and include uppercase, lowercase, and a number" });
     }
 
     // 1. Check if user already exists in permanent User collection
     const existingUser = await User.exists({ email: cleanEmail });
     if (existingUser) {
-      return res.status(400).json({
-        error: "An account with this email already exists. Please log in instead.",
+      return res.status(200).json({
+        message:
+          "If this email is available, a verification code will be sent.",
       });
     }
 
@@ -267,13 +274,12 @@ export const resendRegisterOtp = async (req, res) => {
     if (!pending) {
       const alreadyRegistered = await User.exists({ email: cleanEmail });
       if (alreadyRegistered) {
-        return res.status(400).json({
-          error: "This email is already registered and verified. Please sign in.",
+        return res.status(200).json({
+          message: "If a pending registration exists, a verification code will be sent.",
         });
       }
-      return res.status(400).json({
-        error:
-          "No pending registration found for this email. Please sign up again.",
+      return res.status(200).json({
+        message: "If a pending registration exists, a verification code will be sent.",
       });
     }
 
@@ -425,7 +431,10 @@ export const checkAuth = async (req, res) => {
 
 export const GoogleUserLogin = async (req, res) => {
   try {
-    let { email, fullName, profilePic } = req.body;
+    let { email } = req.body;
+    const googleUser = req.googleUser;
+    const fullName = googleUser?.name || req.body.fullName;
+    const profilePic = googleUser?.picture || req.body.profilePic;
     email = typeof email === "string" ? email.trim().toLowerCase() : "";
     if (!email) {
       return res.status(400).json({ error: "Email is required" });
@@ -493,9 +502,9 @@ export const forgotPassword = async (req, res) => {
       ],
     });
     if (!user) {
-      return res.status(400).json({
-        error:
-          "No account found with this email address. Please check your email or sign up.",
+      return res.status(200).json({
+        message:
+          "If an account exists for this email, a password reset code has been sent.",
       });
     }
 
@@ -505,6 +514,7 @@ export const forgotPassword = async (req, res) => {
 
     user.resetPasswordOtp = hashedOtp;
     user.resetPasswordExpires = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+    user.resetPasswordAttempts = 0;
     await user.save();
 
     await sendResetPasswordEmail(user.email, otp);
@@ -530,10 +540,9 @@ export const resetPassword = async (req, res) => {
     }
 
     email = typeof email === "string" ? email.trim().toLowerCase() : "";
-    if (typeof newPassword !== "string" || newPassword.length < 6) {
+    if (!isStrongPassword(newPassword)) {
       return res
         .status(400)
-        .json({ error: "Password must be at least 6 characters long" });
     }
 
     const cleanEmail = email.trim();
@@ -551,9 +560,9 @@ export const resetPassword = async (req, res) => {
       ],
     });
     if (!user) {
-      return res
-        .status(400)
-        .json({ error: "User account not found with this email address." });
+      return res.status(400).json({
+        error: "Reset request is invalid or has expired.",
+      });
     }
 
     if (!user.resetPasswordOtp || !user.resetPasswordExpires) {
@@ -565,6 +574,7 @@ export const resetPassword = async (req, res) => {
     if (new Date() > new Date(user.resetPasswordExpires)) {
       user.resetPasswordOtp = null;
       user.resetPasswordExpires = null;
+      user.resetPasswordAttempts = 0;
       await user.save();
       return res
         .status(400)
@@ -573,6 +583,17 @@ export const resetPassword = async (req, res) => {
 
     const isMatch = await bcrypt.compare(otp.trim(), user.resetPasswordOtp);
     if (!isMatch) {
+      user.resetPasswordAttempts = (user.resetPasswordAttempts || 0) + 1;
+      if (user.resetPasswordAttempts >= 5) {
+        user.resetPasswordOtp = null;
+        user.resetPasswordExpires = null;
+      }
+      await user.save();
+      if (user.resetPasswordAttempts >= 5) {
+        return res.status(429).json({
+          error: "Too many failed attempts. Please request a new reset code.",
+        });
+      }
       return res
         .status(400)
         .json({ error: "Invalid OTP code. Please check and try again." });

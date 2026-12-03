@@ -1,11 +1,11 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import heroImg from "../assets/hero.png";
 import { 
   FiMessageCircle, FiShield, FiSmile, FiStar,
   FiTwitter, FiGithub, FiLinkedin, FiMail, FiChevronDown,
-  FiZap, FiLock, FiGlobe, FiArrowRight
+  FiZap, FiArrowRight
 } from "react-icons/fi";
 import useAuthStore from "../store/useAuthStore";
 
