@@ -7,6 +7,7 @@ import api from "../config/api";
 import useAuthStore from "../store/useAuthStore";
 import { useGoogleAuth } from "../config/GoogleAuth";
 import ForgotPasswordModal from "../components/ForgotPasswordModal";
+import VibeChatLogo from "../components/VibeChatLogo";
 
 const Login = () => {
   const setAuthUser = useAuthStore((state) => state.setAuthUser);
@@ -108,23 +109,7 @@ const Login = () => {
 
         {/* Header: ChatApp Logo + Welcome Back + Subtitle */}
         <div className="text-center mb-6 relative z-10">
-          <div className="inline-flex items-center justify-center rounded-2xl bg-gradient-to-tr from-[#2563EB] via-[#7C3AED] to-[#06B6D4] text-white shadow-lg shadow-purple-600/35 border border-white/25 mx-auto mb-3.5 w-[54px] h-[54px]">
-            <svg
-              width={28}
-              height={28}
-              viewBox="0 0 24 24"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <path
-                d="M12 3C6.477 3 2 6.918 2 11.75C2 14.156 3.12 16.326 4.965 17.868C4.52 19.467 3.53 20.843 3.495 20.892C3.33 21.121 3.376 21.439 3.6 21.611C3.722 21.706 3.869 21.75 4.015 21.75C4.12 21.75 4.225 21.724 4.321 21.671C6.273 20.605 7.828 19.866 8.529 19.504C9.627 19.824 10.792 20 12 20C17.523 20 22 16.082 22 11.75C22 6.918 17.523 3 12 3Z"
-                fill="currentColor"
-              />
-              <circle cx="8" cy="11.75" r="1.5" fill="#FFFFFF" />
-              <circle cx="12" cy="11.75" r="1.5" fill="#FFFFFF" />
-              <circle cx="16" cy="11.75" r="1.5" fill="#FFFFFF" />
-            </svg>
-          </div>
+          <VibeChatLogo size={54} iconOnly className="mx-auto mb-3.5" />
           <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
             Welcome Back 👋
           </h2>

@@ -3,11 +3,12 @@ import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import heroImg from "../assets/hero.png";
 import { 
-  FiMessageCircle, FiShield, FiSmile, FiStar,
+  FiShield, FiSmile, FiStar,
   FiTwitter, FiGithub, FiLinkedin, FiMail, FiChevronDown,
   FiZap, FiArrowRight
 } from "react-icons/fi";
 import useAuthStore from "../store/useAuthStore";
+import VibeChatLogo from "../components/VibeChatLogo";
 
 const FaqItem = ({ question, answer, defaultOpen = false }) => {
   const [isOpen, setIsOpen] = useState(defaultOpen);
@@ -364,10 +365,7 @@ const Home = () => {
         <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-5 gap-8">
           <div className="md:col-span-2">
             <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 via-blue-600 to-purple-600 flex items-center justify-center text-white shadow-lg shadow-blue-500/20 border border-white/20">
-                <FiMessageCircle size={22} />
-              </div>
-              <span className="text-xl font-bold text-gradient">VibeChat</span>
+              <VibeChatLogo size={42} />
             </div>
             <p className="text-sm text-slate-400 max-w-sm leading-relaxed mb-4">
               Next-generation messaging engineered for high performance, intuitive design, and seamless connections.

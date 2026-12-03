@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
-  FiMessageSquare,
   FiMenu,
   FiX,
   FiSettings,
@@ -9,6 +8,7 @@ import {
 } from "react-icons/fi";
 import useAuthStore from "../store/useAuthStore";
 import LogoutModal from "./LogoutModal";
+import VibeChatLogo from "./VibeChatLogo";
 
 const Navbar = () => {
   const authUser = useAuthStore((state) => state.authUser);
@@ -74,17 +74,7 @@ const Navbar = () => {
         <div className="flex justify-between items-center h-16">
           {/* Logo */}
           <Link to="/" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-[#2563EB] via-[#7C3AED] to-[#06B6D4] flex items-center justify-center text-white shadow-lg shadow-purple-600/30 border border-white/25 group-hover:scale-105 group-hover:shadow-cyan-500/25 transition-all">
-              <FiMessageSquare size={20} className="drop-shadow" />
-            </div>
-            <div className="flex flex-col">
-              <span className="text-xl font-bold text-gradient tracking-tight">
-                VibeChat
-              </span>
-              <span className="text-[10px] text-cyan-300/80 uppercase font-semibold tracking-widest -mt-1">
-                Real-Time
-              </span>
-            </div>
+            <VibeChatLogo size={42} className="group-hover:scale-[1.03] transition-transform" />
           </Link>
 
           {/* Desktop Navigation */}
